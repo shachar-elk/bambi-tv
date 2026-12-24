@@ -29,17 +29,17 @@ import java.time.Duration
 class ScreensTest {
     private val ctx = ApplicationProvider.getApplicationContext<android.app.Application>()
 
-    /** Hourly programmes around now, as the yes schedule answers them. */
+    /** Hourly programmes around now. */
     @Before fun guide() {
         Guide.forget()
         val hour = 3_600_000L
         val from = System.currentTimeMillis() / hour * hour
-        val iso = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'").apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }
         val titles = listOf("חדשות הערב", "ארץ נהדרת - פרק 7", "הכוכב הבא", "סרט: אבא גנוב", "חדשות לילה")
-        val items = titles.mapIndexed { i, t ->
-            """{"title":"$t","description":"תקציר התוכנית: שני שוטרים בתל אביב מגלים שהתיק הישן ביותר בתחנה קשור למשפחה שלהם. עם צוות שחקנים מוכר ועלילה שמתפתחת לאורך העונה.","starts":"${iso.format(from + i * hour)}","ends":"${iso.format(from + (i + 1) * hour)}"}"""
+        val rows = titles.mapIndexed { i, t ->
+            """[${(from + i * hour) / 1000},${(from + (i + 1) * hour) / 1000},"$t","תקציר התוכנית: שני שוטרים בתל אביב מגלים שהתיק הישן ביותר בתחנה קשור למשפחה שלהם."]"""
         }
-        Guide.fetch = { url -> if ("CH34" in url) throw java.io.IOException("HTTP 403") else """{"items":[${items.joinToString(",")}]}""" }
+        val ids = Hebrew.live + "KanEducational.il"
+        Guide.fetch = { """{"channels":{${ids.joinToString(",") { "\"$it\":$rows" }}}}""" }
     }
 
     // Remote control, not touch: otherwise nothing can take focus
@@ -177,9 +177,22 @@ class ScreensTest {
             waitFor("programmes") { rows.childCount > 0 && channels.focusedChild != null }
             assertTrue("עכשיו" in rows.getChildAt(0).findViewById<TextView>(R.id.name).text)
             shot(a.window.decorView, "guide")
-            channels.getChildAt(1).requestFocus() // Keshet: yes refuses, and so does FreeTV here
-            waitFor("explains the failure") { "אין כרגע לוח" in a.findViewById<TextView>(R.id.message).text }
-            assertTrue(Guide.lastError.isNotEmpty())
+            channels.getChildAt(1).requestFocus()
+            waitFor("next channel") { a.findViewById<TextView>(R.id.title).text.contains("קשת 12") && rows.childCount > 0 }
         }
+    }
+
+    @Test fun guideExplainsFailureAndRecoversSavedCopy() {
+        val good = Guide.fetch
+        Guide.fetch = { throw java.io.IOException("HTTP 503") }
+        ActivityScenario.launch(GuideActivity::class.java).onActivity { a ->
+            waitFor("explanation") { "HTTP 503" in a.findViewById<TextView>(R.id.message).text }
+        }
+        Guide.forget(); Guide.fetch = good
+        kotlinx.coroutines.runBlocking { Guide.load(ctx) }
+        val saved = File(ctx.filesDir, "guide.json"); saved.setLastModified(0)
+        Guide.forget(); Guide.fetch = { throw java.io.IOException("offline") }
+        kotlinx.coroutines.runBlocking { Guide.load(ctx) }
+        assertNotNull(Guide.now(Store(ctx).channels.first()))
     }
 }

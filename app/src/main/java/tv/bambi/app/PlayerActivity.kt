@@ -220,11 +220,11 @@ class PlayerActivity : AppCompatActivity() {
         banner.isVisible = true
         handler.removeCallbacks(hideBanner)
         handler.postDelayed(hideBanner, if (fillGuide()) 8_000 else 5_000)
-        if (Guide.known(current).isEmpty() && Guide.covers(current)) {
+        if (Guide.now(current) == null) {
             guide?.cancel()
             val c = current
             guide = lifecycleScope.launch {
-                Guide.load(applicationContext, c)
+                Guide.load(applicationContext)
                 if (c.id == current.id && banner.isVisible) fillGuide()
             }
         }
@@ -257,7 +257,8 @@ class PlayerActivity : AppCompatActivity() {
         guide?.cancel()
         val c = current
         guide = lifecycleScope.launch {
-            programmes.items = Guide.load(applicationContext, c).upcoming(System.currentTimeMillis())
+            Guide.load(applicationContext)
+            programmes.items = Guide.known(c).upcoming(System.currentTimeMillis())
             message.isVisible = programmes.items.isEmpty()
             message.text = noGuideText()
             if (programmes.items.isNotEmpty()) findViewById<RecyclerView>(R.id.programmes).focusItem(0)
@@ -335,6 +336,6 @@ class PlayerActivity : AppCompatActivity() {
         const val PREVIEW = "preview"
         private const val STALL_MS = 20_000L
         private const val RETRY_MS = 15_000L
-        const val USER_AGENT = "Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"
+        private const val USER_AGENT = "Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"
     }
 }

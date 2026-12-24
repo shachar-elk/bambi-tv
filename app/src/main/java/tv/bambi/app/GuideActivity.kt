@@ -41,11 +41,19 @@ class GuideActivity : AppCompatActivity() {
         list.itemAnimator = null
         list.adapter = channels
 
-        val all = Store(this).channels.filter(Guide::covers).sortedBy { it.section }
-        channels.items = all
-        val start = all.indexOfFirst { it.id == intent.getStringExtra(PlayerActivity.ID) }.coerceAtLeast(0)
-        if (all.isEmpty()) message.text = "אין ברשימה ערוצים עם לוח שידורים."
-        else { show(all[start], wait = 0); list.focusItem(start) }
+        message.text = "טוען לוח שידורים…"
+        lifecycleScope.launch {
+            Guide.load(applicationContext)
+            val all = Store(this@GuideActivity).channels.filter(Guide::covers).sortedBy { it.section }
+            channels.items = all
+            if (all.isEmpty()) {
+                message.text = noGuideText()
+                return@launch
+            }
+            val start = all.indexOfFirst { it.id == intent.getStringExtra(PlayerActivity.ID) }.coerceAtLeast(0)
+            show(all[start], wait = 0)
+            list.focusItem(start)
+        }
     }
 
     private fun show(c: Channel, wait: Long) {
@@ -60,7 +68,7 @@ class GuideActivity : AppCompatActivity() {
             message.text = "טוען לוח שידורים…"
             delay(wait) // the remote may just be passing over this channel
             val now = System.currentTimeMillis()
-            programmes.items = Guide.load(applicationContext, c).upcoming(now)
+            programmes.items = Guide.known(c).upcoming(now)
             programmesView.scrollToPosition(0)
             message.text = if (programmes.items.isEmpty()) noGuideText() else ""
         }
@@ -80,7 +88,7 @@ fun List<Programme>.upcoming(now: Long): List<Programme> {
     return filter { it.end > now && it.start < end }
 }
 
-fun noGuideText() = "אין כרגע לוח שידורים לערוץ הזה." + if (Guide.lastError.isEmpty()) "" else "\n(${Guide.lastError})"
+fun noGuideText() = "אין כרגע לוח שידורים." + if (Guide.lastError.isEmpty()) "" else "\n(${Guide.lastError})"
 
 fun bindProgramme(v: View, p: Programme) {
     val now = System.currentTimeMillis()

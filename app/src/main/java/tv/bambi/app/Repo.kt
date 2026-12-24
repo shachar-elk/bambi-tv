@@ -7,9 +7,11 @@ import org.json.JSONArray
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.text.Collator
+import java.util.zip.GZIPInputStream
 
 data class Country(val code: String, val name: String, val flag: String)
 
@@ -87,15 +89,18 @@ object Repo {
         }
     }
 
-    internal fun download(url: String, userAgent: String? = null): String {
+    internal fun download(url: String): String = open(url) { it.bufferedReader().readText() }
+
+    internal fun downloadGzip(url: String): String = open(url) { GZIPInputStream(it).bufferedReader().readText() }
+
+    private fun open(url: String, read: (InputStream) -> String): String {
         val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = 10_000
         c.readTimeout = 20_000
-        userAgent?.let { c.setRequestProperty("User-Agent", it) }
         try {
             if (c.responseCode == 404) throw FileNotFoundException(url)
             if (c.responseCode != 200) throw IOException("HTTP ${c.responseCode}")
-            return c.inputStream.bufferedReader().use { it.readText() }
+            return c.inputStream.use(read)
         } finally {
             c.disconnect()
         }

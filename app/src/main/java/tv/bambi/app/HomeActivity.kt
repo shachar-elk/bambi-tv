@@ -73,7 +73,7 @@ class HomeActivity : AppCompatActivity() {
         show(focusId = store.lastId)
         if (System.currentTimeMillis() - store.updateCheckedAt > 12 * 60 * 60 * 1000L) checkForUpdate(asked = false)
         // Keep "what is on now" true while the home screen stays open
-        clock = lifecycleScope.launch { while (true) { delay(60_000); adapter.items.forEach(adapter::refresh) } }
+        clock = lifecycleScope.launch { while (true) { delay(60_000); Guide.load(applicationContext); adapter.items.forEach(adapter::refresh) } }
     }
 
     override fun onStop() {
@@ -98,7 +98,8 @@ class HomeActivity : AppCompatActivity() {
         adapter.items = list
         guide?.cancel()
         guide = lifecycleScope.launch {
-            for (c in list) if (Guide.covers(c)) { Guide.load(applicationContext, c); adapter.refresh(c) }
+            Guide.load(applicationContext)
+            list.forEach(adapter::refresh)
         }
         val live = section == Section.LIVE
         findViewById<TextView>(R.id.title).text = section.title
