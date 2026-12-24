@@ -8,6 +8,7 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.ProgressBar
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.addCallback
 import androidx.annotation.OptIn
 import androidx.appcompat.app.AppCompatActivity
@@ -22,6 +23,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -29,6 +31,7 @@ import androidx.recyclerview.widget.RecyclerView
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.json.JSONObject
+import kotlin.math.abs
 
 @OptIn(UnstableApi::class)
 class PlayerActivity : AppCompatActivity() {
@@ -41,6 +44,8 @@ class PlayerActivity : AppCompatActivity() {
     private lateinit var banner: View
     private lateinit var schedule: View
     private lateinit var digits: TextView
+    private lateinit var controls: View
+    private lateinit var playPause: TextView
     private lateinit var channels: List<Channel>
     /** The channels of the current menu: what up/down and the side list go through. */
     private val menu get() = channels.filter { it.section == current.section }
@@ -52,7 +57,17 @@ class PlayerActivity : AppCompatActivity() {
     private var search: Job? = null
     private var guide: Job? = null
     private val handler = Handler(Looper.getMainLooper())
-    private val hideBanner = Runnable { banner.isVisible = false }
+    private val hideBanner = Runnable { closeBanner() }
+    private val tick = object : Runnable {
+        override fun run() { updateShift(); handler.postDelayed(this, 1_000) }
+    }
+    /** Behind-live time as displayed: follows the real one only on real changes, because that one jitters. */
+    private var shownBehind = 0L
+    private var rescuedAt = 0L
+    /** OK went down and it is not known yet whether this is a long press. */
+    private var okDown = false
+    /** The rest of a long press, which must not reach the buttons it opened. */
+    private var ignoreOk = false
     private val stalled = Runnable { nextAttempt() }
     private val retry = Runnable { tune(current, quiet = true) }
     private val commitDigits = Runnable { jumpToNumber() }
@@ -83,6 +98,13 @@ class PlayerActivity : AppCompatActivity() {
             layoutManager = LinearLayoutManager(context); itemAnimator = null; adapter = programmes
         }
         findViewById<View>(R.id.root).setOnClickListener { openList() }
+        controls = findViewById(R.id.controls)
+        playPause = findViewById(R.id.playPause)
+        playPause.setOnClickListener { togglePause() }
+        findViewById<View>(R.id.skipBack).setOnClickListener { skip(-TimeShift.STEP_MS) }
+        findViewById<View>(R.id.skipForward).setOnClickListener { skip(TimeShift.STEP_MS) }
+        findViewById<View>(R.id.toStart).setOnClickListener { toProgrammeStart() }
+        findViewById<View>(R.id.toLive).setOnClickListener { player?.let { TimeShift.toLive(it); it.playWhenReady = true }; openControls(focus = false) }
 
         val preview = intent.getStringExtra(PREVIEW)
         channels = if (preview != null) listOf(Channel.fromJson(JSONObject(preview))) else store.channels
@@ -90,7 +112,12 @@ class PlayerActivity : AppCompatActivity() {
         current = channels.firstOrNull { it.id == id } ?: channels.firstOrNull() ?: return finish()
         if (preview != null) findViewById<TextView>(R.id.bannerHint).text = "צפייה לניסיון  ·  חזרה: לרשימת הערוצים להוספה"
 
-        onBackPressedDispatcher.addCallback(this) { if (list.isVisible || schedule.isVisible) closePanels() else finish() }
+        onBackPressedDispatcher.addCallback(this) { when {
+                list.isVisible || schedule.isVisible -> closePanels()
+                controls.isVisible -> closeBanner()
+                else -> finish()
+            }
+        }
     }
 
     override fun onSaveInstanceState(out: Bundle) {
@@ -100,7 +127,9 @@ class PlayerActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
-        if (!isFinishing) tune(current)
+        if (isFinishing) return
+        tune(current)
+        tick.run()
     }
 
     override fun onStop() {
@@ -118,6 +147,8 @@ class PlayerActivity : AppCompatActivity() {
         handler.removeCallbacks(retry)
         search?.cancel()
         current = c
+        shownBehind = 0
+        controls.isVisible = false
         if (!intent.hasExtra(PREVIEW) && store.lastId != c.id) {
             store.previousId = store.lastId
             store.lastId = c.id
@@ -168,6 +199,7 @@ class PlayerActivity : AppCompatActivity() {
         val p = ExoPlayer.Builder(this)
             .setMediaSourceFactory(DefaultMediaSourceFactory(http))
             .setAudioAttributes(audio, true)
+            .setSeekParameters(SeekParameters.CLOSEST_SYNC)
             .build()
         player = p
         video.player = p
@@ -187,13 +219,22 @@ class PlayerActivity : AppCompatActivity() {
 
             override fun onPlayerError(error: PlaybackException) {
                 if (p !== player) return
-                if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
+                // What the viewer paused at or went back to may be removed by the channel; carry on from live
+                val fellOff = (!p.playWhenReady || shownBehind > 0) && System.currentTimeMillis() - rescuedAt > STALL_MS
+                if (fellOff) {
+                    rescuedAt = System.currentTimeMillis()
+                    Toast.makeText(this@PlayerActivity, "הקטע הזה כבר לא שמור בערוץ. ממשיכים מהשידור החי.", Toast.LENGTH_LONG).show()
+                }
+                if (fellOff || error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
                     p.seekToDefaultPosition()
                     p.prepare()
                 } else nextAttempt()
             }
         })
-        p.setMediaItem(MediaItem.Builder().setUri(a.channel.url).setMimeType(a.mime).build())
+        p.setMediaItem(MediaItem.Builder().setUri(a.channel.url).setMimeType(a.mime)
+            // Never play faster to catch up: whoever paused wants to stay behind
+            .setLiveConfiguration(MediaItem.LiveConfiguration.Builder().setMinPlaybackSpeed(1f).setMaxPlaybackSpeed(1f).build())
+            .build())
         p.playWhenReady = true
         p.prepare()
     }
@@ -218,6 +259,8 @@ class PlayerActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.bannerNumber).apply { text = current.number.toString(); isVisible = current.number > 0 }
         findViewById<TextView>(R.id.bannerName).text = current.label
         banner.isVisible = true
+        findViewById<View>(R.id.shift).isVisible = false
+        findViewById<View>(R.id.bannerHint).isVisible = !controls.isVisible
         handler.removeCallbacks(hideBanner)
         handler.postDelayed(hideBanner, if (fillGuide()) 8_000 else 5_000)
         if (Guide.now(current) == null) {
@@ -232,12 +275,12 @@ class PlayerActivity : AppCompatActivity() {
 
     /** Puts the programme on air into the banner; false when the guide does not know it. */
     private fun fillGuide(): Boolean {
-        val t = System.currentTimeMillis()
+        val t = shownTime()
         val now = Guide.now(current, t)
         findViewById<View>(R.id.bannerGuide).isVisible = now != null
         if (now == null) return false
         findViewById<TextView>(R.id.bannerNow).text = "${now.title}  ·  עד ${Programme.clock(now.end)}"
-        findViewById<ProgressBar>(R.id.bannerProgress).progress = now.progress(t)
+        findViewById<ProgressBar>(R.id.bannerProgress).apply { progress = now.progress(t); isVisible = !controls.isVisible }
         findViewById<TextView>(R.id.bannerText).apply { text = now.text; isVisible = now.text.isNotEmpty() }
         val next = Guide.next(current, t)
         findViewById<TextView>(R.id.bannerNext).apply {
@@ -246,9 +289,82 @@ class PlayerActivity : AppCompatActivity() {
         return true
     }
 
-    private fun openSchedule() {
+    private fun closeBanner() {
+        handler.removeCallbacks(hideBanner)
         banner.isVisible = false
+        controls.isVisible = false
+        updateShift()
+    }
+
+    // ---- pausing and going back ----
+
+    /** The time at which what is on the screen was broadcast. */
+    private fun shownTime() = System.currentTimeMillis() - shownBehind
+
+    private fun openControls(focus: Boolean = true) {
+        if (player == null) return showBanner()
+        closePanels()
+        controls.isVisible = true
+        showBanner()
+        updateShift()
+        if (focus) playPause.requestFocus()
+    }
+
+    private fun togglePause() {
+        val p = player ?: return
+        p.playWhenReady = !p.playWhenReady
+        openControls(focus = !controls.isVisible)
+    }
+
+    private fun skip(by: Long) {
+        val p = player ?: return
+        TimeShift.to(p, TimeShift.behind(p) - by)
+        openControls(focus = !controls.isVisible)
+    }
+
+    /** How far behind live the programme on the screen started; null when that is unknown or no longer available. */
+    private fun programmeStart(p: Player): Long? =
+        Guide.now(current, shownTime())?.let { System.currentTimeMillis() - it.start }?.takeIf { it <= TimeShift.reach(p) }
+
+    private fun toProgrammeStart() {
+        val p = player ?: return
+        val behind = programmeStart(p)
+        if (behind == null) Toast.makeText(this, "תחילת התוכנית לא שמורה בערוץ הזה.", Toast.LENGTH_SHORT).show()
+        else { TimeShift.to(p, behind); p.playWhenReady = true }
+        openControls(focus = false)
+    }
+
+    private fun updateShift() {
+        val p = player
+        val behind = p?.let(TimeShift::behind) ?: 0
+        if (behind < TimeShift.LIVE_MS) shownBehind = 0
+        else if (abs(behind - shownBehind) >= 8_000) shownBehind = behind
+        val paused = p != null && !p.playWhenReady
+        val lag = if (shownBehind > 0) "\u200E-${TimeShift.length(shownBehind)}\u200E" else ""
+
+        findViewById<TextView>(R.id.shift).apply {
+            isVisible = !banner.isVisible && !list.isVisible && !schedule.isVisible && (paused || shownBehind > 0)
+            text = listOf(if (paused) "מושהה" else "", lag).filter { it.isNotEmpty() }.joinToString("  ")
+        }
+        if (!controls.isVisible || p == null) return
+        val reach = TimeShift.reach(p)
+        fun dim(id: Int, unavailable: Boolean) { findViewById<View>(id).alpha = if (unavailable) 0.4f else 1f }
+        dim(R.id.skipBack, !TimeShift.canGoBack(p))
+        dim(R.id.skipForward, shownBehind == 0L)
+        dim(R.id.toLive, shownBehind == 0L && !paused)
+        dim(R.id.toStart, programmeStart(p) == null)
+        playPause.text = if (paused) "המשך" else "השהיה"
+        findViewById<ProgressBar>(R.id.shiftBar).progress =
+            if (reach <= 0) 1000 else (1000 - 1000 * shownBehind / reach).toInt().coerceIn(0, 1000)
+        findViewById<TextView>(R.id.shiftNow).text = lag.ifEmpty { "שידור חי" }
+        findViewById<TextView>(R.id.shiftReach).text = TimeShift.describeReach(reach)
+        fillGuide()
+    }
+
+    private fun openSchedule() {
+        closeBanner()
         schedule.isVisible = true
+        updateShift()
         findViewById<TextView>(R.id.scheduleTitle).text = current.label
         val message = findViewById<TextView>(R.id.scheduleMessage)
         programmes.items = emptyList()
@@ -273,9 +389,10 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun openList() {
         if (menu.size < 2) return showBanner()
-        banner.isVisible = false
+        closeBanner()
         adapter.items = menu
         list.isVisible = true
+        updateShift()
         list.focusItem(menu.indexOfFirst { it.id == current.id })
     }
 
@@ -284,6 +401,12 @@ class PlayerActivity : AppCompatActivity() {
     // ---- remote control ----
 
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
+        if (e.keyCode in OK) {
+            val up = e.action == KeyEvent.ACTION_UP
+            if (ignoreOk) { if (up) ignoreOk = false; return true }
+            if (okDown && up) { okDown = false; shortOk(); return true }
+            if (okDown && e.repeatCount > 0) { okDown = false; ignoreOk = true; openControls(); return true }
+        }
         if (e.action != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(e)
         when (e.keyCode) {
             KeyEvent.KEYCODE_CHANNEL_UP -> { step(1); return true }
@@ -293,18 +416,41 @@ class PlayerActivity : AppCompatActivity() {
         }
         if (schedule.isVisible && e.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) { closePanels(); return true }
         if (list.isVisible || schedule.isVisible) return super.dispatchKeyEvent(e)
+        if (controls.isVisible) when (e.keyCode) {
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, in OK -> {
+                showBanner()
+                // Holding OK on a skip button keeps going, faster and faster
+                val by = when (currentFocus?.id) { R.id.skipBack -> -1; R.id.skipForward -> 1; else -> 0 }
+                if (e.keyCode in OK && e.repeatCount > 0) {
+                    if (by != 0 && e.repeatCount % 5 == 0) skip(by * TimeShift.STEP_MS * (1 + e.repeatCount / 25))
+                    return true
+                }
+                return super.dispatchKeyEvent(e)
+            }
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> { closeBanner(); return true }
+        }
         when (e.keyCode) {
             KeyEvent.KEYCODE_DPAD_UP -> step(1)
             KeyEvent.KEYCODE_DPAD_DOWN -> step(-1)
-            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_MENU ->
-                if (e.repeatCount == 0) { if (digits.isVisible) jumpToNumber() else openList() }
+            in OK -> if (e.repeatCount == 0) okDown = true
+            KeyEvent.KEYCODE_MENU -> if (e.repeatCount == 0) openList()
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_GUIDE -> if (e.repeatCount == 0) openSchedule()
             KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_LAST_CHANNEL -> if (e.repeatCount == 0) toPrevious()
             KeyEvent.KEYCODE_INFO -> showBanner()
-            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> player?.let { it.playWhenReady = !it.playWhenReady; showBanner() }
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> if (e.repeatCount == 0) togglePause()
+            KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.KEYCODE_MEDIA_STOP -> if (player?.playWhenReady == true) togglePause()
+            KeyEvent.KEYCODE_MEDIA_PLAY -> if (player?.playWhenReady == false) togglePause()
+            KeyEvent.KEYCODE_MEDIA_REWIND, KeyEvent.KEYCODE_MEDIA_SKIP_BACKWARD -> if (e.repeatCount % 5 == 0) skip(-TimeShift.STEP_MS)
+            KeyEvent.KEYCODE_MEDIA_FAST_FORWARD, KeyEvent.KEYCODE_MEDIA_SKIP_FORWARD -> if (e.repeatCount % 5 == 0) skip(TimeShift.STEP_MS)
             else -> return super.dispatchKeyEvent(e)
         }
         return true
+    }
+
+    private fun shortOk() = when {
+        digits.isVisible -> jumpToNumber()
+        shownBehind > 0 || player?.playWhenReady == false -> openControls()
+        else -> openList()
     }
 
     private fun step(by: Int) {
@@ -334,6 +480,7 @@ class PlayerActivity : AppCompatActivity() {
     companion object {
         const val ID = "id"
         const val PREVIEW = "preview"
+        private val OK = setOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER)
         private const val STALL_MS = 20_000L
         private const val RETRY_MS = 15_000L
         private const val USER_AGENT = "Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"

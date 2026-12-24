@@ -22,9 +22,28 @@
             <TextView android:id="@+id/bannerText" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:maxLines="3" android:ellipsize="end" android:lineSpacingMultiplier="1.2" android:textSize="16sp" android:textAlignment="viewStart" />
             <TextView android:id="@+id/bannerNext" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:singleLine="true" android:ellipsize="end" android:textColor="@color/fawn" android:textSize="16sp" android:textAlignment="viewStart" />
         </LinearLayout>
+        <!-- Time runs from left to right here, as on every player, also in Hebrew -->
+        <LinearLayout android:id="@+id/controls" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:layoutDirection="ltr" android:orientation="vertical" android:visibility="gone">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+                <ProgressBar android:id="@+id/shiftBar" style="@android:style/Widget.Material.ProgressBar.Horizontal" android:layout_width="0dp" android:layout_weight="1" android:layout_height="8dp" android:max="1000"
+                    android:progressTint="@color/fawn" android:progressBackgroundTint="@color/cream_dim" />
+                <TextView android:id="@+id/shiftNow" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minWidth="92dp" android:gravity="end" android:textColor="@color/fawn" android:textSize="18sp" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:gravity="center">
+                <TextView android:id="@+id/toStart" style="@style/Pill" android:layout_marginEnd="10dp" android:text="לתחילת התוכנית" android:nextFocusLeft="@id/toStart" />
+                <TextView android:id="@+id/skipBack" style="@style/Pill" android:layout_marginEnd="10dp" android:text="30 שניות אחורה" />
+                <TextView android:id="@+id/playPause" style="@style/Pill" android:layout_marginEnd="10dp" android:text="השהיה" />
+                <TextView android:id="@+id/skipForward" style="@style/Pill" android:layout_marginEnd="10dp" android:text="30 שניות קדימה" />
+                <TextView android:id="@+id/toLive" style="@style/Pill" android:layout_marginEnd="10dp" android:text="לשידור חי" android:nextFocusRight="@id/toLive" />
+            </LinearLayout>
+            <TextView android:id="@+id/shiftReach" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:gravity="center" android:textColor="@color/cream_dim" android:textSize="15sp" />
+        </LinearLayout>
         <TextView android:id="@+id/bannerHint" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:textColor="@color/cream_dim" android:textSize="15sp"
-            android:text="למעלה ולמטה: החלפת ערוץ  ·  אישור: רשימה  ·  ימינה: הערוץ הקודם  ·  שמאלה: מה בהמשך" />
+            android:text="למעלה ולמטה: ערוץ  ·  אישור: רשימה  ·  אישור ארוך: עצירה וחזרה אחורה  ·  ימינה: הקודם  ·  שמאלה: מה בהמשך" />
     </LinearLayout>
+
+    <TextView android:id="@+id/shift" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="top|start" android:layout_margin="40dp"
+        android:background="@drawable/panel" android:paddingStart="18dp" android:paddingEnd="18dp" android:paddingTop="8dp" android:paddingBottom="8dp" android:textColor="@color/fawn" android:textSize="20sp" android:visibility="gone" />
 
     <TextView android:id="@+id/digits" style="@style/Heading" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="top|end" android:layout_margin="40dp"
         android:background="@drawable/panel" android:paddingStart="24dp" android:paddingEnd="24dp" android:paddingTop="10dp" android:paddingBottom="10dp" android:textColor="@color/fawn" android:textSize="48sp" android:visibility="gone" />

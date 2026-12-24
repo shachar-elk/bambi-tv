@@ -17,8 +17,8 @@ android {
         applicationId = "tv.bambi.app"
         minSdk = 21
         targetSdk = 35
-        versionCode = 5
-        versionName = "1.3"
+        versionCode = 6
+        versionName = "1.4"
     }
     signingConfigs {
         create("release") {
@@ -64,3 +64,5 @@ tasks.withType<Test>().configureEach {
     systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
     testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL; events("passed", "failed") }
 }
+
+tasks.withType<Test>().configureEach { maxParallelForks = 2 }

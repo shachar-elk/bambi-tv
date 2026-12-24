@@ -137,7 +137,7 @@ class ScreensTest {
         ActivityScenario.launch<PlayerActivity>(
             android.content.Intent(ctx, PlayerActivity::class.java).putExtra(PlayerActivity.ID, "Kan11.il@SD")
         ).onActivity { a ->
-            fun key(k: Int) = a.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, k))
+            fun key(k: Int) { a.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, k)); a.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, k)) }
             fun name() = a.findViewById<TextView>(R.id.bannerName).text.toString().removePrefix("\u200F")
             shadowOf(Looper.getMainLooper()).idle()
             assertEquals("כאן 11", name())
