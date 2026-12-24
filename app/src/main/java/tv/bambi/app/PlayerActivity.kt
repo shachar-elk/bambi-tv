@@ -6,6 +6,7 @@ import android.os.Looper
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
+import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.activity.addCallback
 import androidx.annotation.OptIn
@@ -38,6 +39,7 @@ class PlayerActivity : AppCompatActivity() {
     private lateinit var video: PlayerView
     private lateinit var list: RecyclerView
     private lateinit var banner: View
+    private lateinit var schedule: View
     private lateinit var digits: TextView
     private lateinit var channels: List<Channel>
     /** The channels of the current menu: what up/down and the side list go through. */
@@ -48,6 +50,7 @@ class PlayerActivity : AppCompatActivity() {
     private var attempts = ArrayDeque<Attempt>()
     private var lookedForAlternatives = false
     private var search: Job? = null
+    private var guide: Job? = null
     private val handler = Handler(Looper.getMainLooper())
     private val hideBanner = Runnable { banner.isVisible = false }
     private val stalled = Runnable { nextAttempt() }
@@ -57,9 +60,11 @@ class PlayerActivity : AppCompatActivity() {
     private val adapter = ListAdapter<Channel>(R.layout.row, { it.id }, { v, c ->
         bindLogo(v, c)
         v.findViewById<TextView>(R.id.name).apply { text = c.label; isSelected = c.id == current.id }
-        v.findViewById<TextView>(R.id.sub).text = c.groups.joinToString(" · ", transform = Hebrew::category)
+        v.findViewById<TextView>(R.id.sub).text = Guide.now(c)?.title ?: c.groups.joinToString(" · ", transform = Hebrew::category)
         v.findViewById<TextView>(R.id.mark).text = c.number.toString()
-    }) { closeList(); if (it.id != current.id) tune(it) else showBanner() }
+    }) { closePanels(); if (it.id != current.id) tune(it) else showBanner() }
+
+    private val programmes = ListAdapter<Programme>(R.layout.programme, { it.start }, ::bindProgramme) { closePanels() }
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -73,6 +78,10 @@ class PlayerActivity : AppCompatActivity() {
         list.layoutManager = LinearLayoutManager(this)
         list.itemAnimator = null
         list.adapter = adapter
+        schedule = findViewById(R.id.schedule)
+        findViewById<RecyclerView>(R.id.programmes).apply {
+            layoutManager = LinearLayoutManager(context); itemAnimator = null; adapter = programmes
+        }
         findViewById<View>(R.id.root).setOnClickListener { openList() }
 
         val preview = intent.getStringExtra(PREVIEW)
@@ -81,7 +90,7 @@ class PlayerActivity : AppCompatActivity() {
         current = channels.firstOrNull { it.id == id } ?: channels.firstOrNull() ?: return finish()
         if (preview != null) findViewById<TextView>(R.id.bannerHint).text = "צפייה לניסיון  ·  חזרה: לרשימת הערוצים להוספה"
 
-        onBackPressedDispatcher.addCallback(this) { if (list.isVisible) closeList() else finish() }
+        onBackPressedDispatcher.addCallback(this) { if (list.isVisible || schedule.isVisible) closePanels() else finish() }
     }
 
     override fun onSaveInstanceState(out: Bundle) {
@@ -98,6 +107,7 @@ class PlayerActivity : AppCompatActivity() {
         super.onStop()
         handler.removeCallbacksAndMessages(null)
         search?.cancel()
+        guide?.cancel()
         releasePlayer()
     }
 
@@ -108,7 +118,10 @@ class PlayerActivity : AppCompatActivity() {
         handler.removeCallbacks(retry)
         search?.cancel()
         current = c
-        if (!intent.hasExtra(PREVIEW)) store.lastId = c.id
+        if (!intent.hasExtra(PREVIEW) && store.lastId != c.id) {
+            store.previousId = store.lastId
+            store.lastId = c.id
+        }
         attempts = ArrayDeque(attemptsFor(c))
         lookedForAlternatives = false
         if (!quiet) { showStatus("טוען…", spinner = true); showBanner() }
@@ -206,7 +219,55 @@ class PlayerActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.bannerName).text = current.label
         banner.isVisible = true
         handler.removeCallbacks(hideBanner)
-        handler.postDelayed(hideBanner, 5_000)
+        handler.postDelayed(hideBanner, if (fillGuide()) 8_000 else 5_000)
+        if (Guide.known(current).isEmpty() && Guide.covers(current)) {
+            guide?.cancel()
+            val c = current
+            guide = lifecycleScope.launch {
+                Guide.load(applicationContext, c)
+                if (c.id == current.id && banner.isVisible) fillGuide()
+            }
+        }
+    }
+
+    /** Puts the programme on air into the banner; false when the guide does not know it. */
+    private fun fillGuide(): Boolean {
+        val t = System.currentTimeMillis()
+        val now = Guide.now(current, t)
+        findViewById<View>(R.id.bannerGuide).isVisible = now != null
+        if (now == null) return false
+        findViewById<TextView>(R.id.bannerNow).text = "${now.title}  ·  עד ${Programme.clock(now.end)}"
+        findViewById<ProgressBar>(R.id.bannerProgress).progress = now.progress(t)
+        findViewById<TextView>(R.id.bannerText).apply { text = now.text; isVisible = now.text.isNotEmpty() }
+        val next = Guide.next(current, t)
+        findViewById<TextView>(R.id.bannerNext).apply {
+            text = next?.let { "הבא בתור, ${Programme.clock(it.start)}: ${it.title}" }; isVisible = next != null
+        }
+        return true
+    }
+
+    private fun openSchedule() {
+        banner.isVisible = false
+        schedule.isVisible = true
+        findViewById<TextView>(R.id.scheduleTitle).text = current.label
+        val message = findViewById<TextView>(R.id.scheduleMessage)
+        programmes.items = emptyList()
+        message.isVisible = true
+        message.text = "טוען לוח שידורים…"
+        guide?.cancel()
+        val c = current
+        guide = lifecycleScope.launch {
+            programmes.items = Guide.load(applicationContext, c).upcoming(System.currentTimeMillis())
+            message.isVisible = programmes.items.isEmpty()
+            message.text = noGuideText()
+            if (programmes.items.isNotEmpty()) findViewById<RecyclerView>(R.id.programmes).focusItem(0)
+        }
+    }
+
+    private fun toPrevious() {
+        val c = channels.firstOrNull { it.id == store.previousId && it.id != current.id } ?: return showBanner()
+        closePanels()
+        tune(c)
     }
 
     private fun openList() {
@@ -217,7 +278,7 @@ class PlayerActivity : AppCompatActivity() {
         list.focusItem(menu.indexOfFirst { it.id == current.id })
     }
 
-    private fun closeList() { list.isVisible = false }
+    private fun closePanels() { list.isVisible = false; schedule.isVisible = false }
 
     // ---- remote control ----
 
@@ -229,13 +290,16 @@ class PlayerActivity : AppCompatActivity() {
             in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> { digit(e.keyCode - KeyEvent.KEYCODE_0); return true }
             in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_9 -> { digit(e.keyCode - KeyEvent.KEYCODE_NUMPAD_0); return true }
         }
-        if (list.isVisible) return super.dispatchKeyEvent(e)
+        if (schedule.isVisible && e.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) { closePanels(); return true }
+        if (list.isVisible || schedule.isVisible) return super.dispatchKeyEvent(e)
         when (e.keyCode) {
             KeyEvent.KEYCODE_DPAD_UP -> step(1)
             KeyEvent.KEYCODE_DPAD_DOWN -> step(-1)
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_MENU ->
                 if (e.repeatCount == 0) { if (digits.isVisible) jumpToNumber() else openList() }
-            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_INFO -> showBanner()
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_GUIDE -> if (e.repeatCount == 0) openSchedule()
+            KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_LAST_CHANNEL -> if (e.repeatCount == 0) toPrevious()
+            KeyEvent.KEYCODE_INFO -> showBanner()
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> player?.let { it.playWhenReady = !it.playWhenReady; showBanner() }
             else -> return super.dispatchKeyEvent(e)
         }
@@ -245,7 +309,7 @@ class PlayerActivity : AppCompatActivity() {
     private fun step(by: Int) {
         val menu = menu
         if (menu.size < 2) return showBanner()
-        closeList()
+        closePanels()
         tune(menu[(menu.indexOfFirst { it.id == current.id } + by).mod(menu.size)])
     }
 
@@ -262,7 +326,7 @@ class PlayerActivity : AppCompatActivity() {
         val n = digits.text.toString().toIntOrNull()
         digits.isVisible = false
         val c = channels.firstOrNull { it.number == n } ?: return
-        closeList()
+        closePanels()
         if (c.id != current.id) tune(c) else showBanner()
     }
 
@@ -271,6 +335,6 @@ class PlayerActivity : AppCompatActivity() {
         const val PREVIEW = "preview"
         private const val STALL_MS = 20_000L
         private const val RETRY_MS = 15_000L
-        private const val USER_AGENT = "Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"
+        const val USER_AGENT = "Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"
     }
 }

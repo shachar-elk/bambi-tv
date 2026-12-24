@@ -24,6 +24,15 @@ class Store(private val ctx: Context) {
         get() = prefs.getString("last", null)
         set(v) = prefs.edit().putString("last", v).apply()
 
+    /** The channel watched before the last one. */
+    var previousId: String?
+        get() = prefs.getString("previous", null)
+        set(v) = prefs.edit().putString("previous", v).apply()
+
+    var updateCheckedAt: Long
+        get() = prefs.getLong("updateCheckedAt", 0)
+        set(v) = prefs.edit().putLong("updateCheckedAt", v).apply()
+
     var startOnLast: Boolean
         get() = prefs.getBoolean("startOnLast", false)
         set(v) = prefs.edit().putBoolean("startOnLast", v).apply()

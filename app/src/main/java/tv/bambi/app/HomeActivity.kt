@@ -11,9 +11,12 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.children
 import androidx.core.view.doOnNextLayout
 import androidx.core.view.isVisible
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.IOException
 
@@ -22,6 +25,8 @@ class HomeActivity : AppCompatActivity() {
     private lateinit var grid: RecyclerView
     private lateinit var menus: ViewGroup
     private var section = Section.LIVE
+    private var guide: Job? = null
+    private var clock: Job? = null
 
     private val adapter = ListAdapter<Channel>(
         R.layout.card, { it.id }, ::bindCard, onLongClick = ::channelMenu,
@@ -35,6 +40,7 @@ class HomeActivity : AppCompatActivity() {
         grid.layoutManager = GridLayoutManager(this, 5)
         grid.itemAnimator = null
         grid.adapter = adapter
+        findViewById<View>(R.id.guide).setOnClickListener { startActivity(Intent(this, GuideActivity::class.java)) }
         findViewById<View>(R.id.add).setOnClickListener { startActivity(Intent(this, AddActivity::class.java)) }
         findViewById<View>(R.id.settings).setOnClickListener { settings() }
 
@@ -65,6 +71,15 @@ class HomeActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         show(focusId = store.lastId)
+        if (System.currentTimeMillis() - store.updateCheckedAt > 12 * 60 * 60 * 1000L) checkForUpdate(asked = false)
+        // Keep "what is on now" true while the home screen stays open
+        clock = lifecycleScope.launch { while (true) { delay(60_000); adapter.items.forEach(adapter::refresh) } }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        clock?.cancel()
+        guide?.cancel()
     }
 
     override fun onSaveInstanceState(out: Bundle) {
@@ -81,6 +96,10 @@ class HomeActivity : AppCompatActivity() {
         val all = store.channels
         val list = all.filter { it.section == section }
         adapter.items = list
+        guide?.cancel()
+        guide = lifecycleScope.launch {
+            for (c in list) if (Guide.covers(c)) { Guide.load(applicationContext, c); adapter.refresh(c) }
+        }
         val live = section == Section.LIVE
         findViewById<TextView>(R.id.title).text = section.title
         findViewById<TextView>(R.id.hint).text = when {
@@ -105,6 +124,8 @@ class HomeActivity : AppCompatActivity() {
         bindLogo(v, c)
         v.findViewById<TextView>(R.id.name).text = c.label
         v.findViewById<TextView>(R.id.number).text = c.number.toString()
+        val now = Guide.now(c)
+        v.findViewById<TextView>(R.id.now).apply { text = now?.title; isVisible = now != null }
         v.setOnFocusChangeListener { view, on ->
             val s = if (on) 1.06f else 1f
             view.animate().scaleX(s).scaleY(s).setDuration(120).start()
@@ -120,6 +141,9 @@ class HomeActivity : AppCompatActivity() {
         val neighbour = menu.getOrNull(at + 1) ?: menu.getOrNull(at - 1)
         fun move(to: Int) { store.move(c.id, to); show(c.id) }
         val items = mutableListOf(Item("צפייה") { watch(c.id) })
+        if (Guide.covers(c)) items += Item("לוח השידורים להיום") {
+            startActivity(Intent(this, GuideActivity::class.java).putExtra(PlayerActivity.ID, c.id))
+        }
         if (at > 0) {
             items += Item("להעביר למקום הראשון") { move(0) }
             items += Item("להזיז מקום אחד קדימה") { move(at - 1) }
@@ -139,6 +163,7 @@ class HomeActivity : AppCompatActivity() {
         showMenu(this, "הגדרות", listOf(
             Item("בפתיחה, ישר לערוץ האחרון: " + if (on) "פעיל" else "כבוי") { store.startOnLast = !on; settings() },
             Item("עדכון קישורי הערוצים") { refresh(force = true) },
+            Item("בדיקה אם יש גרסה חדשה") { checkForUpdate(asked = true) },
             Item("חזרה לרשימת הערוצים המקורית") {
                 showMenu(this, "למחוק את הרשימה ולהתחיל מחדש?", listOf(
                     Item("לא, להשאיר") {},
@@ -148,6 +173,47 @@ class HomeActivity : AppCompatActivity() {
             Item("גרסה ${BuildConfig.VERSION_NAME} · סגירה") {},
         ))
     }
+
+    private fun checkForUpdate(asked: Boolean) {
+        lifecycleScope.launch {
+            val update = try {
+                Updater.check()
+            } catch (e: IOException) {
+                if (asked) toast("לא הצלחנו לבדוק. כדאי לנסות שוב מאוחר יותר.")
+                return@launch
+            }
+            store.updateCheckedAt = System.currentTimeMillis()
+            when {
+                update == null -> if (asked) toast("זו הגרסה החדשה ביותר")
+                // Never pop up over the player
+                lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) -> offer(update)
+                else -> store.updateCheckedAt = 0
+            }
+        }
+    }
+
+    private fun offer(u: Updater.Update) = showMenu(this, "יש גרסה חדשה: ${u.name}", listOf(
+        Item("לעדכן עכשיו") { update(u) },
+        Item("לא עכשיו") {},
+    ), u.notes)
+
+    private fun update(u: Updater.Update) {
+        val dialog = showMenu(this, "מוריד את העדכון…", emptyList())
+        val title = dialog.findViewById<TextView>(R.id.title)!!
+        val job = lifecycleScope.launch {
+            try {
+                val apk = Updater.download(applicationContext, u) { title.text = "מוריד את העדכון… $it%" }
+                if (!Updater.install(this@HomeActivity, apk)) toast("הטלוויזיה הזו לא מאפשרת להתקין מכאן")
+            } catch (e: IOException) {
+                toast("ההורדה לא הצליחה. כדאי לנסות שוב.")
+            } finally {
+                dialog.dismiss()
+            }
+        }
+        dialog.setOnCancelListener { job.cancel() }
+    }
+
+    private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
 
     private fun refresh(force: Boolean) {
         lifecycleScope.launch {

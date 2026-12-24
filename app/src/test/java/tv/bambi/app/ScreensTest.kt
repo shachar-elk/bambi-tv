@@ -29,6 +29,19 @@ import java.time.Duration
 class ScreensTest {
     private val ctx = ApplicationProvider.getApplicationContext<android.app.Application>()
 
+    /** Hourly programmes around now, as the yes schedule answers them. */
+    @Before fun guide() {
+        Guide.forget()
+        val hour = 3_600_000L
+        val from = System.currentTimeMillis() / hour * hour
+        val iso = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'").apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }
+        val titles = listOf("חדשות הערב", "ארץ נהדרת - פרק 7", "הכוכב הבא", "סרט: אבא גנוב", "חדשות לילה")
+        val items = titles.mapIndexed { i, t ->
+            """{"title":"$t","description":"תקציר התוכנית: שני שוטרים בתל אביב מגלים שהתיק הישן ביותר בתחנה קשור למשפחה שלהם. עם צוות שחקנים מוכר ועלילה שמתפתחת לאורך העונה.","starts":"${iso.format(from + i * hour)}","ends":"${iso.format(from + (i + 1) * hour)}"}"""
+        }
+        Guide.fetch = { url -> if ("CH34" in url) throw java.io.IOException("HTTP 403") else """{"items":[${items.joinToString(",")}]}""" }
+    }
+
     // Remote control, not touch: otherwise nothing can take focus
     @Before fun remoteControl() = InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
 
@@ -77,6 +90,7 @@ class ScreensTest {
             val grid = a.findViewById<RecyclerView>(R.id.grid)
             waitFor("card focus") { grid.focusedChild != null }
             assertEquals(0, grid.getChildAdapterPosition(grid.focusedChild))
+            waitFor("guide on card") { grid.getChildAt(0).findViewById<TextView>(R.id.now).text == "חדשות הערב" }
             assertEquals(View.LAYOUT_DIRECTION_RTL, grid.layoutDirection)
             // First channel must be on the right
             assertTrue(grid.getChildAt(0).left > grid.getChildAt(1).left)
@@ -127,6 +141,8 @@ class ScreensTest {
             fun name() = a.findViewById<TextView>(R.id.bannerName).text.toString().removePrefix("\u200F")
             shadowOf(Looper.getMainLooper()).idle()
             assertEquals("כאן 11", name())
+            waitFor("banner guide") { a.findViewById<View>(R.id.bannerGuide).visibility == View.VISIBLE }
+            assertTrue("ארץ נהדרת" in a.findViewById<TextView>(R.id.bannerNext).text)
             shot(a.window.decorView, "player")
             key(KeyEvent.KEYCODE_DPAD_UP); assertEquals("קשת 12", name())
             key(KeyEvent.KEYCODE_DPAD_DOWN); key(KeyEvent.KEYCODE_DPAD_DOWN); assertEquals("ערוץ 9 (רוסית)", name())
@@ -142,6 +158,28 @@ class ScreensTest {
             a.onBackPressedDispatcher.onBackPressed()
             assertEquals(View.GONE, list.visibility)
             assertFalse(a.isFinishing)
+            key(KeyEvent.KEYCODE_DPAD_RIGHT); assertEquals("ערוץ 9 (רוסית)", name())
+            key(KeyEvent.KEYCODE_DPAD_RIGHT); assertEquals("עכשיו 14", name())
+            key(KeyEvent.KEYCODE_DPAD_LEFT)
+            val schedule = a.findViewById<RecyclerView>(R.id.programmes)
+            waitFor("schedule") { schedule.focusedChild != null }
+            shot(a.window.decorView, "schedule")
+            key(KeyEvent.KEYCODE_DPAD_RIGHT)
+            assertEquals(View.GONE, a.findViewById<View>(R.id.schedule).visibility)
+            assertEquals("עכשיו 14", name())
+        }
+    }
+
+    @Test fun guideScreen() {
+        ActivityScenario.launch(GuideActivity::class.java).onActivity { a ->
+            val rows = a.findViewById<RecyclerView>(R.id.programmes)
+            val channels = a.findViewById<RecyclerView>(R.id.channels)
+            waitFor("programmes") { rows.childCount > 0 && channels.focusedChild != null }
+            assertTrue("עכשיו" in rows.getChildAt(0).findViewById<TextView>(R.id.name).text)
+            shot(a.window.decorView, "guide")
+            channels.getChildAt(1).requestFocus() // Keshet: yes refuses, and so does FreeTV here
+            waitFor("explains the failure") { "אין כרגע לוח" in a.findViewById<TextView>(R.id.message).text }
+            assertTrue(Guide.lastError.isNotEmpty())
         }
     }
 }

@@ -7,10 +7,12 @@
         <TextView android:id="@+id/initial" style="@style/Heading" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:textSize="30sp" />
         <ImageView android:id="@+id/logo" android:layout_width="match_parent" android:layout_height="match_parent" android:padding="10dp" android:scaleType="fitCenter" />
     </FrameLayout>
-    <LinearLayout android:layout_width="match_parent" android:layout_height="34dp" android:gravity="center_vertical" android:paddingStart="4dp" android:paddingEnd="4dp" android:duplicateParentState="true">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="30dp" android:gravity="center_vertical" android:paddingStart="4dp" android:paddingEnd="4dp" android:duplicateParentState="true">
         <TextView android:id="@+id/name" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
             android:duplicateParentState="true" android:ellipsize="end" android:singleLine="true" android:textColor="@color/on_focus" android:textSize="17sp" android:textAlignment="viewStart" />
         <TextView android:id="@+id/number" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp"
             android:duplicateParentState="true" android:textColor="@color/on_focus_dim" android:textSize="17sp" />
     </LinearLayout>
+    <TextView android:id="@+id/now" android:layout_width="match_parent" android:layout_height="22dp" android:paddingStart="4dp" android:paddingEnd="4dp" android:visibility="gone"
+        android:duplicateParentState="true" android:ellipsize="end" android:singleLine="true" android:textColor="@color/on_focus_dim" android:textSize="14sp" android:textAlignment="viewStart" />
 </LinearLayout>

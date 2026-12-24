@@ -8,6 +8,7 @@ import android.widget.ImageView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatDialog
 import androidx.core.view.doOnNextLayout
+import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
 import coil.dispose
 import coil.load
@@ -16,6 +17,10 @@ import coil.load
 fun bindLogo(item: View, c: Channel) {
     val initial = item.findViewById<TextView>(R.id.initial)
     val image = item.findViewById<ImageView>(R.id.logo)
+    // Rows are rebound every minute for the guide; reloading the same logo would make it flicker
+    val key = "${c.id}|${c.logo}|${c.number}"
+    if (image.tag == key) return
+    image.tag = key
     initial.text = if (c.number > 0) c.number.toString() else c.name.take(2)
     initial.visibility = View.VISIBLE
     image.dispose()
@@ -27,11 +32,12 @@ fun bindLogo(item: View, c: Channel) {
 
 class Item(val label: String, val action: () -> Unit)
 
-fun showMenu(ctx: Context, title: String, items: List<Item>): AppCompatDialog {
+fun showMenu(ctx: Context, title: String, items: List<Item>, text: String = ""): AppCompatDialog {
     val dialog = AppCompatDialog(ctx, R.style.BambiDialog)
     dialog.setContentView(R.layout.menu)
     val root = dialog.findViewById<ViewGroup>(R.id.menu)!!
     root.findViewById<TextView>(R.id.title).text = title
+    root.findViewById<TextView>(R.id.text).apply { this.text = text; isVisible = text.isNotEmpty() }
     for (i in items) {
         val row = LayoutInflater.from(dialog.context).inflate(R.layout.text_row, root, false) as TextView
         row.text = i.label
@@ -39,7 +45,7 @@ fun showMenu(ctx: Context, title: String, items: List<Item>): AppCompatDialog {
         root.addView(row)
     }
     dialog.show()
-    root.getChildAt(1)?.requestFocus()
+    root.getChildAt(2)?.requestFocus()
     return dialog
 }
 

@@ -87,10 +87,11 @@ object Repo {
         }
     }
 
-    private fun download(url: String): String {
+    internal fun download(url: String, userAgent: String? = null): String {
         val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = 10_000
         c.readTimeout = 20_000
+        userAgent?.let { c.setRequestProperty("User-Agent", it) }
         try {
             if (c.responseCode == 404) throw FileNotFoundException(url)
             if (c.responseCode != 200) throw IOException("HTTP ${c.responseCode}")
