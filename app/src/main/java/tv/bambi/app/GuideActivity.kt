@@ -40,6 +40,11 @@ class GuideActivity : AppCompatActivity() {
         list.layoutManager = LinearLayoutManager(this)
         list.itemAnimator = null
         list.adapter = channels
+        // Coming back from the programmes lands on the channel they belong to, not on whichever is level with them
+        findViewById<ColumnView>(R.id.programmes).sideways = { direction ->
+            if (direction != View.FOCUS_RIGHT) null
+            else list.findViewHolderForAdapterPosition(channels.items.indexOfFirst { it.id == shown?.id })?.itemView
+        }
 
         message.text = "טוען לוח שידורים…"
         lifecycleScope.launch {

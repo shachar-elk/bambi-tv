@@ -63,6 +63,8 @@ class AddActivity : AppCompatActivity() {
             layoutManager = LinearLayoutManager(context, RecyclerView.HORIZONTAL, false); itemAnimator = null; adapter = categories
         }
 
+        for (id in listOf(R.id.countries, R.id.channels)) findViewById<ColumnView>(id).leaveUpwards = true
+
         chosen = store.channels.map { it.id }.toSet()
         countries.items = Repo.countries(this)
         open(countries.items.first(), moveFocus = false)

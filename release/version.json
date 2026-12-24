@@ -1,6 +1,6 @@
 {
-  "versionCode": 3,
-  "versionName": "1.2",
-  "notes": "תיקון לוח השידורים: שמות התוכניות, התקצירים ומה בהמשך היום מופיעים עכשיו.",
-  "sha256": "75fd3a3a5becca8beb55f10787ab2db7dcd3ea4bc167683a26618ce242e0fd3e"
+  "versionCode": 4,
+  "versionName": "1.2.1",
+  "notes": "תיקון: גלילה בלוח השידורים כבר לא קופצת לערוץ אחר.",
+  "sha256": "27622810c82968649a116afb1a0e36a2924f9aaba0c138db7aee029b0e73e794"
 }

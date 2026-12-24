@@ -182,6 +182,44 @@ class ScreensTest {
         }
     }
 
+    /** Presses an arrow the way Android does: the focused view looks for the next one. */
+    private fun press(a: android.app.Activity, direction: Int) {
+        a.window.decorView.findFocus()?.focusSearch(direction)?.requestFocus(direction)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(400))
+    }
+
+    @Test fun scrollingTheGuideStaysOnTheChannel() {
+        ActivityScenario.launch(GuideActivity::class.java).onActivity { a ->
+            val rows = a.findViewById<RecyclerView>(R.id.programmes)
+            val channels = a.findViewById<RecyclerView>(R.id.channels)
+            val title = a.findViewById<TextView>(R.id.title)
+            waitFor("programmes") { rows.childCount > 0 && channels.focusedChild != null }
+            press(a, View.FOCUS_DOWN); press(a, View.FOCUS_DOWN)
+            waitFor("channel 13") { "רשת 13" in title.text && rows.childCount > 0 }
+            press(a, View.FOCUS_LEFT)
+            assertNotNull(rows.focusedChild)
+            repeat(12) { press(a, View.FOCUS_DOWN); assertTrue("down $it: ${title.text}", "רשת 13" in title.text && rows.focusedChild != null) }
+            assertEquals(rows.adapter!!.itemCount - 1, rows.getChildAdapterPosition(rows.focusedChild))
+            repeat(12) { press(a, View.FOCUS_UP); assertTrue("up $it: ${title.text}", "רשת 13" in title.text && rows.focusedChild != null) }
+            repeat(3) { press(a, View.FOCUS_DOWN) }
+            press(a, View.FOCUS_RIGHT)
+            assertTrue("back on the same channel: ${title.text}", "רשת 13" in title.text)
+            assertNotNull("right goes back to the channels", channels.focusedChild)
+        }
+    }
+
+    @Test fun scrollingChannelsToAddStaysInTheList() {
+        ActivityScenario.launch(AddActivity::class.java).onActivity { a ->
+            val list = a.findViewById<RecyclerView>(R.id.channels)
+            waitFor("israel") { list.childCount > 0 }
+            list.focusItem(0)
+            waitFor("focus") { list.focusedChild != null }
+            repeat(60) { press(a, View.FOCUS_DOWN); assertNotNull("down $it", list.focusedChild) }
+            repeat(60) { press(a, View.FOCUS_UP) }
+            assertNull("up from the first row leaves the list", list.focusedChild)
+        }
+    }
+
     @Test fun guideExplainsFailureAndRecoversSavedCopy() {
         val good = Guide.fetch
         Guide.fetch = { throw java.io.IOException("HTTP 503") }
