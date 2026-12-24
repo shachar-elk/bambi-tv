@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="64dp" android:layout_margin="4dp"
+    android:background="@drawable/row" android:focusable="true" android:clickable="true" android:longClickable="true"
+    android:gravity="center_vertical" android:paddingStart="8dp" android:paddingEnd="14dp">
+    <FrameLayout android:layout_width="72dp" android:layout_height="48dp" android:background="@drawable/plate">
+        <TextView android:id="@+id/initial" style="@style/Heading" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:textSize="20sp" />
+        <ImageView android:id="@+id/logo" android:layout_width="match_parent" android:layout_height="match_parent" android:padding="5dp" android:scaleType="fitCenter" />
+    </FrameLayout>
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="12dp" android:orientation="vertical" android:duplicateParentState="true">
+        <TextView android:id="@+id/name" android:layout_width="match_parent" android:layout_height="wrap_content" android:duplicateParentState="true"
+            android:ellipsize="end" android:singleLine="true" android:textColor="@color/on_focus" android:textSize="17sp" android:textAlignment="viewStart" />
+        <TextView android:id="@+id/sub" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:duplicateParentState="true"
+            android:ellipsize="end" android:singleLine="true" android:textColor="@color/on_focus_dim" android:textSize="14sp" android:textAlignment="viewStart" />
+    </LinearLayout>
+    <TextView android:id="@+id/mark" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp"
+        android:duplicateParentState="true" android:textColor="@color/on_focus" android:textSize="16sp" />
+</LinearLayout>

@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">BAMBI.TV</string>
+
+    <color name="night">#12201C</color>
+    <color name="moss">#1D302A</color>
+    <color name="moss_light">#2C463D</color>
+    <!-- Mid tone on purpose: channel logos come in both black and white -->
+    <color name="plate">#54695F</color>
+    <color name="fawn">#E39A55</color>
+    <color name="cream">#FBF1E3</color>
+    <color name="cream_dim">#B5C2BA</color>
+    <color name="bark">#2A1709</color>
+
+    <style name="Bambi" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@color/night</item>
+        <item name="colorAccent">@color/fawn</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:textViewStyle">@style/Text</item>
+        <item name="android:fontFamily">@font/heebo</item>
+        <item name="fontFamily">@font/heebo</item>
+    </style>
+    <style name="Text" parent="Widget.AppCompat.TextView">
+        <item name="android:textColor">@color/cream</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+    <style name="Heading" parent="Text">
+        <item name="fontFamily">@font/secular_one</item>
+        <item name="android:textSize">26sp</item>
+    </style>
+    <style name="Pill">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">44dp</item>
+        <item name="android:paddingStart">20dp</item>
+        <item name="android:paddingEnd">20dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textSize">17sp</item>
+        <item name="android:textColor">@color/on_focus</item>
+        <item name="android:background">@drawable/pill</item>
+        <item name="android:focusable">true</item>
+        <item name="android:clickable">true</item>
+    </style>
+    <style name="BambiDialog" parent="Theme.AppCompat.Dialog">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="windowNoTitle">true</item>
+        <item name="android:backgroundDimAmount">0.75</item>
+        <item name="android:textViewStyle">@style/Text</item>
+        <item name="android:fontFamily">@font/heebo</item>
+        <item name="fontFamily">@font/heebo</item>
+    </style>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="0dp" android:layout_height="72dp" android:layout_weight="1" android:layout_margin="8dp"
+    android:background="@drawable/menu_tile" android:focusable="true" android:clickable="true" android:gravity="center" android:orientation="vertical">
+    <TextView android:id="@+id/name" style="@style/Heading" android:layout_width="wrap_content" android:layout_height="wrap_content" android:duplicateParentState="true" android:textColor="@color/on_focus" android:textSize="22sp" />
+    <TextView android:id="@+id/count" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:duplicateParentState="true" android:textColor="@color/on_focus_dim" android:textSize="14sp" />
+</LinearLayout>

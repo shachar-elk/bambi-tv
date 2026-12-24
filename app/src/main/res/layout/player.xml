@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent" android:background="#000" android:layoutDirection="rtl">
+    <androidx.media3.ui.PlayerView android:id="@+id/video" android:layout_width="match_parent" android:layout_height="match_parent" app:use_controller="false" app:show_buffering="never" android:focusable="false" />
+
+    <LinearLayout android:id="@+id/status" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:orientation="vertical" android:visibility="gone">
+        <ProgressBar android:id="@+id/spinner" android:layout_width="56dp" android:layout_height="56dp" android:indeterminateTint="@color/fawn" />
+        <TextView android:id="@+id/statusText" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:gravity="center" android:textSize="22sp" android:lineSpacingMultiplier="1.35" />
+    </LinearLayout>
+
+    <LinearLayout android:id="@+id/banner" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="bottom" android:background="@drawable/scrim"
+        android:gravity="center_vertical" android:paddingStart="48dp" android:paddingEnd="48dp" android:paddingTop="60dp" android:paddingBottom="32dp">
+        <TextView android:id="@+id/bannerNumber" style="@style/Heading" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/fawn" android:textSize="44sp" android:layout_marginEnd="20dp" />
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+            <TextView android:id="@+id/bannerName" style="@style/Heading" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="30sp" android:singleLine="true" android:ellipsize="end" android:textAlignment="viewStart" />
+            <TextView android:id="@+id/bannerHint" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:textColor="@color/cream_dim" android:textSize="16sp" android:text="למעלה ולמטה: החלפת ערוץ  ·  אישור: רשימת הערוצים" />
+        </LinearLayout>
+        <TextClock android:layout_width="wrap_content" android:layout_height="wrap_content" android:format12Hour="H:mm" android:format24Hour="H:mm" android:textSize="28sp" />
+    </LinearLayout>
+
+    <TextView android:id="@+id/digits" style="@style/Heading" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="top|end" android:layout_margin="40dp"
+        android:background="@drawable/panel" android:paddingStart="24dp" android:paddingEnd="24dp" android:paddingTop="10dp" android:paddingBottom="10dp" android:textColor="@color/fawn" android:textSize="48sp" android:visibility="gone" />
+
+    <androidx.recyclerview.widget.RecyclerView android:id="@+id/list" android:layout_width="360dp" android:layout_height="match_parent" android:layout_gravity="start" android:background="#F012201C"
+        android:clipToPadding="false" android:paddingStart="32dp" android:paddingEnd="12dp" android:paddingTop="27dp" android:paddingBottom="27dp" android:visibility="gone" />
+</FrameLayout>
