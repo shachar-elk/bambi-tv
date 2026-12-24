@@ -9,6 +9,7 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatDialog
 import androidx.core.view.doOnNextLayout
 import androidx.core.view.isVisible
+import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import coil.dispose
 import coil.load
@@ -85,9 +86,10 @@ class ListAdapter<T>(
     }
 }
 
-fun RecyclerView.focusItem(position: Int) {
+/** [top] puts the row at the top of the list rather than wherever it first becomes visible. */
+fun RecyclerView.focusItem(position: Int, top: Boolean = false) {
     if (position < 0) return
-    scrollToPosition(position)
+    if (top) (layoutManager as LinearLayoutManager).scrollToPositionWithOffset(position, 0) else scrollToPosition(position)
     // The row exists only after the coming layout pass, so focusing any earlier silently does nothing
     doOnNextLayout { post { findViewHolderForAdapterPosition(position)?.itemView?.requestFocus() } }
     requestLayout()

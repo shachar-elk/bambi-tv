@@ -28,6 +28,17 @@ class GuideTest {
         }
     }
 
+    @Test fun splitsDaysAtFiveInTheMorning() {
+        fun at(day: Int, hour: Int) = java.util.Calendar.getInstance().apply { clear(); set(2026, 11, day, hour, 0) }.timeInMillis
+        val evening = Days(at(25, 20))
+        assertEquals(listOf(at(26, 5), at(27, 5)), listOf(evening.split, evening.end))
+        assertEquals("מחר", evening.second)
+        val night = Days(at(26, 2))
+        assertEquals(listOf(at(26, 5), at(27, 5)), listOf(night.split, night.end))
+        assertEquals(listOf("הלילה", "היום"), listOf(night.first, night.second))
+        assertEquals(at(27, 5), Days(at(26, 4)).split)
+    }
+
     @Test fun readsUpdate() {
         val u = Updater.parse("""{"versionCode":3,"versionName":"1.2","notes":"x","sha256":"ab"}""")
         assertEquals(3, u.code)

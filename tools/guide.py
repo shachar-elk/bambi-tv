@@ -137,7 +137,7 @@ def main(path):
     channels = {}
     for cid, names in CHANNELS.items():
         for guide, name in zip(guides, names):
-            rows = tidy(guide.get(name, []), now - 3600, now + 48 * 3600)
+            rows = tidy(guide.get(name, []), now - 3600, now + 60 * 3600)  # tomorrow ends at 5 in the morning
             if any(r[1] > now + 6 * 3600 for r in rows):  # skip a guide that has run dry
                 channels[cid] = rows
                 break

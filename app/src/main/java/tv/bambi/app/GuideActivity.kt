@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
@@ -12,8 +13,9 @@ import androidx.recyclerview.widget.RecyclerView
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.util.Calendar
 
-/** What is on for the rest of the day, channel by channel. */
+/** What is on today and tomorrow, channel by channel. */
 class GuideActivity : AppCompatActivity() {
     private lateinit var programmesView: RecyclerView
     private lateinit var message: TextView
@@ -45,6 +47,18 @@ class GuideActivity : AppCompatActivity() {
             if (direction != View.FOCUS_RIGHT) null
             else list.findViewHolderForAdapterPosition(channels.items.indexOfFirst { it.id == shown?.id })?.itemView
         }
+
+        val days = Days(System.currentTimeMillis())
+        findViewById<TextView>(R.id.today).apply { text = days.first; setOnClickListener { programmesView.focusItem(0) } }
+        findViewById<TextView>(R.id.tomorrow).apply {
+            text = days.second
+            setOnClickListener {
+                val at = programmes.items.indexOfFirst { it.start >= Days(System.currentTimeMillis()).split }
+                if (at >= 0) programmesView.focusItem(at, top = true)
+                else Toast.makeText(context, "אין עדיין לוח ל${days.second} בערוץ הזה", Toast.LENGTH_SHORT).show()
+            }
+        }
+        findViewById<ColumnView>(R.id.programmes).leaveUpwards = true
 
         message.text = "טוען לוח שידורים…"
         lifecycleScope.launch {
@@ -83,13 +97,31 @@ class GuideActivity : AppCompatActivity() {
         startActivity(Intent(this, PlayerActivity::class.java).putExtra(PlayerActivity.ID, c.id))
 }
 
-/** From the programme on air until 5 in the morning, when the broadcast day ends. */
+/** The broadcast day, which ends at 5 in the morning, and the one after it. */
+class Days(now: Long) {
+    private val afterMidnight: Boolean
+    /** When the second day starts and when it ends. */
+    val split: Long
+    val end: Long
+
+    init {
+        val c = Calendar.getInstance().apply { timeInMillis = now }
+        afterMidnight = c.get(Calendar.HOUR_OF_DAY) < 4
+        if (!afterMidnight) c.add(Calendar.DAY_OF_MONTH, 1)
+        c.set(Calendar.HOUR_OF_DAY, 5); c.set(Calendar.MINUTE, 0); c.set(Calendar.SECOND, 0); c.set(Calendar.MILLISECOND, 0)
+        split = c.timeInMillis
+        c.add(Calendar.DAY_OF_MONTH, 1)
+        end = c.timeInMillis
+    }
+
+    // At 2 in the morning, what starts at 5 is not "tomorrow" but today
+    val first get() = if (afterMidnight) "הלילה" else "היום"
+    val second get() = if (afterMidnight) "היום" else "מחר"
+}
+
+/** From the programme on air until the end of tomorrow. */
 fun List<Programme>.upcoming(now: Long): List<Programme> {
-    val end = java.util.Calendar.getInstance().apply {
-        timeInMillis = now
-        if (get(java.util.Calendar.HOUR_OF_DAY) >= 4) add(java.util.Calendar.DAY_OF_MONTH, 1)
-        set(java.util.Calendar.HOUR_OF_DAY, 5); set(java.util.Calendar.MINUTE, 0)
-    }.timeInMillis
+    val end = Days(now).end
     return filter { it.end > now && it.start < end }
 }
 
@@ -97,7 +129,9 @@ fun noGuideText() = "אין כרגע לוח שידורים." + if (Guide.lastErr
 
 fun bindProgramme(v: View, p: Programme) {
     val now = System.currentTimeMillis()
+    val days = Days(now)
     v.findViewById<TextView>(R.id.time).text = Programme.clock(p.start)
+    v.findViewById<TextView>(R.id.day).apply { text = days.second; isVisible = p.start >= days.split }
     v.findViewById<TextView>(R.id.name).text = if (p.isOn(now)) "${p.title}  ·  עכשיו" else p.title
     v.findViewById<TextView>(R.id.name).isSelected = p.isOn(now)
     v.findViewById<TextView>(R.id.sub).apply { text = p.text; isVisible = p.text.isNotEmpty() }

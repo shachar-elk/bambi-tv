@@ -6,7 +6,7 @@
 - **הוספת ערוצים**: לפי מדינה, קטגוריה או חיפוש בכל העולם.
 - **בזמן צפייה**: למעלה/למטה מחליף ערוץ, אישור פותח רשימה, ספרות קופצות לערוץ.
 
-- **לוח שידורים**: מה משודר עכשיו, תקציר ומה בהמשך היום. `tools/guide.py` בונה אותו כל שלוש שעות מהלוחות הציבוריים [il-epg](https://github.com/amitu20/il-epg) ו־[israel-epg](https://github.com/Niroba21/israel-epg).
+- **לוח שידורים**: מה משודר עכשיו, תקציר, ומה בהמשך היום ומחר. `tools/guide.py` בונה אותו כל שלוש שעות מהלוחות הציבוריים [il-epg](https://github.com/amitu20/il-epg) ו־[israel-epg](https://github.com/Niroba21/israel-epg).
 - **עדכונים**: האפליקציה בודקת את `release/version.json` ומציעה להתקין גרסה חדשה.
 
 [הורדת הגרסה האחרונה](https://github.com/shachar-elk/bambi-tv/raw/main/release/BAMBI.TV.apk)

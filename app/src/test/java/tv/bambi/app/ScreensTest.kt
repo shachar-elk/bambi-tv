@@ -35,7 +35,7 @@ class ScreensTest {
         val hour = 3_600_000L
         val from = System.currentTimeMillis() / hour * hour
         val titles = listOf("חדשות הערב", "ארץ נהדרת - פרק 7", "הכוכב הבא", "סרט: אבא גנוב", "חדשות לילה")
-        val rows = titles.mapIndexed { i, t ->
+        val rows = List(48) { titles[it % titles.size] }.mapIndexed { i, t ->
             """[${(from + i * hour) / 1000},${(from + (i + 1) * hour) / 1000},"$t","תקציר התוכנית: שני שוטרים בתל אביב מגלים שהתיק הישן ביותר בתחנה קשור למשפחה שלהם."]"""
         }
         val ids = Hebrew.live + "KanEducational.il"
@@ -198,9 +198,17 @@ class ScreensTest {
             waitFor("channel 13") { "רשת 13" in title.text && rows.childCount > 0 }
             press(a, View.FOCUS_LEFT)
             assertNotNull(rows.focusedChild)
-            repeat(12) { press(a, View.FOCUS_DOWN); assertTrue("down $it: ${title.text}", "רשת 13" in title.text && rows.focusedChild != null) }
+            repeat(80) { press(a, View.FOCUS_DOWN); assertTrue("down $it: ${title.text}", "רשת 13" in title.text && rows.focusedChild != null) }
             assertEquals(rows.adapter!!.itemCount - 1, rows.getChildAdapterPosition(rows.focusedChild))
-            repeat(12) { press(a, View.FOCUS_UP); assertTrue("up $it: ${title.text}", "רשת 13" in title.text && rows.focusedChild != null) }
+            repeat(rows.adapter!!.itemCount - 1) { press(a, View.FOCUS_UP); assertTrue("up $it: ${title.text}", "רשת 13" in title.text && rows.focusedChild != null) }
+            press(a, View.FOCUS_UP)
+            val tomorrow = a.findViewById<TextView>(R.id.tomorrow)
+            assertTrue("up from the first row reaches the day buttons", tomorrow.isFocused || a.findViewById<View>(R.id.today).isFocused)
+            tomorrow.requestFocus(); tomorrow.performClick()
+            waitFor("jump to tomorrow") { rows.focusedChild?.findViewById<TextView>(R.id.time)?.text == "5:00" }
+            val day = rows.focusedChild.findViewById<TextView>(R.id.day)
+            assertEquals(View.VISIBLE, day.visibility); assertEquals(tomorrow.text, day.text)
+            shot(a.window.decorView, "tomorrow")
             repeat(3) { press(a, View.FOCUS_DOWN) }
             press(a, View.FOCUS_RIGHT)
             assertTrue("back on the same channel: ${title.text}", "רשת 13" in title.text)
