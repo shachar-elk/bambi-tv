@@ -102,7 +102,8 @@ class GuideActivity : AppCompatActivity() {
     }
 
     private fun watch(c: Channel) =
-        startActivity(Intent(this, PlayerActivity::class.java).putExtra(PlayerActivity.ID, c.id))
+        startActivity(Intent(this, PlayerActivity::class.java).putExtra(PlayerActivity.ID, c.id)
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)) // replaces the channel this was opened over, if any
 }
 
 /** The broadcast day, which ends at 5 in the morning, and the one after it. */

@@ -1,5 +1,6 @@
 package tv.bambi.app
 
+import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -73,6 +74,8 @@ class PlayerActivity : AppCompatActivity() {
     private var okDown = false
     /** The rest of a long press, which must not reach the buttons it opened. */
     private var ignoreOk = false
+    private lateinit var topMenu: View
+    private val hideTop = Runnable { closeTop() }
     private val stalled = Runnable { nextAttempt() }
     private val retry = Runnable { tune(current, quiet = true) }
     /** Nobody answered "still watching?", so the broadcast was stopped. */
@@ -123,6 +126,14 @@ class PlayerActivity : AppCompatActivity() {
         findViewById<View>(R.id.toStart).setOnClickListener { toProgrammeStart() }
         findViewById<View>(R.id.toLive).setOnClickListener { player?.let { TimeShift.toLive(it); it.playWhenReady = true }; openControls(focus = false) }
 
+        topMenu = findViewById(R.id.top)
+        fun choose(id: Int, action: () -> Unit) = findViewById<View>(id).setOnClickListener { closeTop(); action() }
+        choose(R.id.search) { startActivity(Intent(this, SearchActivity::class.java)) }
+        choose(R.id.favourites) { goHome(Menu.FAVOURITES) }
+        choose(R.id.guide) { startActivity(Intent(this, GuideActivity::class.java).putExtra(ID, current.id)) }
+        choose(R.id.add) { startActivity(Intent(this, AddActivity::class.java)) }
+        choose(R.id.settings) { settings { goHome(Menu.LIVE) } }
+
         val preview = intent.getStringExtra(PREVIEW)
         channels = if (preview != null) listOf(Channel.fromJson(JSONObject(preview))) else store.channels
         if (intent.getBooleanExtra(FAVOURITES, false)) favourites = store.favourites
@@ -132,7 +143,7 @@ class PlayerActivity : AppCompatActivity() {
         if (preview != null) findViewById<TextView>(R.id.bannerHint).text = "צפייה לניסיון  ·  חזרה: לרשימת הערוצים להוספה"
 
         onBackPressedDispatcher.addCallback(this) { when {
-                list.isVisible || schedule.isVisible -> closePanels()
+                list.isVisible || schedule.isVisible || topMenu.isVisible -> closePanels()
                 controls.isVisible -> closeBanner()
                 else -> finish()
             }
@@ -159,6 +170,33 @@ class PlayerActivity : AppCompatActivity() {
         guide?.cancel()
         releasePlayer()
     }
+
+    // ---- the menu at the top ----
+
+    private fun openTop() {
+        // Trying a channel out before adding it: nowhere else to go
+        if (intent.hasExtra(PREVIEW)) return if (controls.isVisible) closeBanner() else showBanner()
+        closeBanner()
+        topMenu.isVisible = true
+        updateShift()
+        keepTop()
+        findViewById<View>(R.id.search).requestFocus()
+    }
+
+    private fun keepTop() {
+        handler.removeCallbacks(hideTop)
+        handler.postDelayed(hideTop, 10_000)
+    }
+
+    private fun closeTop() {
+        handler.removeCallbacks(hideTop)
+        if (!topMenu.isVisible) return
+        topMenu.isVisible = false
+        updateShift()
+    }
+
+    /** The home screen is below this one, and closes it. */
+    private fun goHome(m: Menu) = startActivity(Intent(this, HomeActivity::class.java).putExtra(HomeActivity.MENU, m.key).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
 
     // ---- "still watching?" ----
 
@@ -242,7 +280,7 @@ class PlayerActivity : AppCompatActivity() {
             return
         }
         releasePlayer()
-        val advice = if (menu.size > 1) "\nאפשר לעבור ערוץ עם החצים למעלה ולמטה." else ""
+        val advice = if (menu.size > 1) "\nאפשר לעבור ערוץ עם החץ למטה, או לבחור מהרשימה עם ״אישור״." else ""
         showStatus("${current.label} לא זמין כרגע.$advice", spinner = false)
         handler.postDelayed(retry, RETRY_MS)
     }
@@ -450,7 +488,7 @@ class PlayerActivity : AppCompatActivity() {
         val lag = if (shownBehind > 0) "\u200E-${TimeShift.length(shownBehind)}\u200E" else ""
 
         findViewById<TextView>(R.id.shift).apply {
-            isVisible = !banner.isVisible && !list.isVisible && !schedule.isVisible && (paused || shownBehind > 0)
+            isVisible = !banner.isVisible && !topMenu.isVisible && !list.isVisible && !schedule.isVisible && (paused || shownBehind > 0)
             text = listOf(if (paused) "מושהה" else "", lag).filter { it.isNotEmpty() }.joinToString("  ")
         }
         if (!controls.isVisible || p == null) return
@@ -504,7 +542,7 @@ class PlayerActivity : AppCompatActivity() {
         list.focusItem(menu.indexOfFirst { it.id == current.id })
     }
 
-    private fun closePanels() { list.isVisible = false; schedule.isVisible = false }
+    private fun closePanels() { list.isVisible = false; schedule.isVisible = false; closeTop() }
 
     // ---- remote control ----
 
@@ -528,6 +566,13 @@ class PlayerActivity : AppCompatActivity() {
         }
         if (schedule.isVisible && e.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) { closePanels(); return true }
         if (list.isVisible || schedule.isVisible) return super.dispatchKeyEvent(e)
+        if (topMenu.isVisible) when (e.keyCode) {
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, in OK -> { keepTop(); return super.dispatchKeyEvent(e) }
+            KeyEvent.KEYCODE_DPAD_UP -> { keepTop(); return true }
+            KeyEvent.KEYCODE_DPAD_DOWN -> { closeTop(); return true }
+            KeyEvent.KEYCODE_BACK -> return super.dispatchKeyEvent(e)
+            else -> closeTop()
+        }
         if (controls.isVisible) when (e.keyCode) {
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, in OK -> {
                 showBanner()
@@ -539,10 +584,10 @@ class PlayerActivity : AppCompatActivity() {
                 }
                 return super.dispatchKeyEvent(e)
             }
-            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> { closeBanner(); return true }
+            KeyEvent.KEYCODE_DPAD_DOWN -> { closeBanner(); return true }
         }
         when (e.keyCode) {
-            KeyEvent.KEYCODE_DPAD_UP -> step(1)
+            KeyEvent.KEYCODE_DPAD_UP -> if (e.repeatCount == 0) openTop()
             KeyEvent.KEYCODE_DPAD_DOWN -> step(-1)
             in OK -> if (e.repeatCount == 0) okDown = true
             KeyEvent.KEYCODE_MENU -> if (e.repeatCount == 0) openList()

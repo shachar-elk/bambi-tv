@@ -130,7 +130,8 @@ class SearchActivity : AppCompatActivity() {
         else Reminders.offer(this, h.channel, p, watch = { watch(h.channel) }) { results.refresh(h) }
     }
 
-    private fun watch(c: Channel) = startActivity(Intent(this, PlayerActivity::class.java).putExtra(PlayerActivity.ID, c.id))
+    private fun watch(c: Channel) = startActivity(Intent(this, PlayerActivity::class.java).putExtra(PlayerActivity.ID, c.id)
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)) // replaces the channel this was opened over, if any
 
     /** A real keyboard, or a phone used as a remote, types straight into the search. */
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {

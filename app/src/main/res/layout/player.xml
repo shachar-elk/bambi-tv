@@ -41,8 +41,12 @@
             <TextView android:id="@+id/shiftReach" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:gravity="center" android:textColor="@color/cream_dim" android:textSize="15sp" />
         </LinearLayout>
         <TextView android:id="@+id/bannerHint" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:textColor="@color/cream_dim" android:textSize="15sp"
-            android:text="למעלה ולמטה: ערוץ  ·  אישור: רשימה  ·  אישור ארוך: עצירה וחזרה אחורה  ·  ימינה: הקודם  ·  שמאלה: מה בהמשך" />
+            android:text="למעלה: תפריט  ·  למטה: ערוץ  ·  אישור: רשימה  ·  אישור ארוך: עצירה וחזרה אחורה  ·  ימינה: הקודם  ·  שמאלה: מה בהמשך" />
     </LinearLayout>
+
+    <FrameLayout android:id="@+id/top" android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/scrim_top" android:paddingBottom="48dp" android:visibility="gone">
+        <include layout="@layout/top_menu" />
+    </FrameLayout>
 
     <TextView android:id="@+id/shift" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="top|start" android:layout_margin="40dp"
         android:background="@drawable/panel" android:paddingStart="18dp" android:paddingEnd="18dp" android:paddingTop="8dp" android:paddingBottom="8dp" android:textColor="@color/fawn" android:textSize="20sp" android:visibility="gone" />

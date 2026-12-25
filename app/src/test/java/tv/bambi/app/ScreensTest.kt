@@ -300,9 +300,9 @@ class ScreensTest {
             fun key(k: Int) { a.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, k)); a.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, k)) }
             fun id() = Store(ctx).lastId
             shadowOf(Looper.getMainLooper()).idle()
-            key(KeyEvent.KEYCODE_DPAD_UP); assertEquals("Baby.il@SD", id())
-            key(KeyEvent.KEYCODE_DPAD_UP); assertEquals("Kan11.il@SD", id())
-            key(KeyEvent.KEYCODE_DPAD_UP); assertEquals("Now14.il@SD", id())
+            key(KeyEvent.KEYCODE_CHANNEL_UP); assertEquals("Baby.il@SD", id())
+            key(KeyEvent.KEYCODE_CHANNEL_UP); assertEquals("Kan11.il@SD", id())
+            key(KeyEvent.KEYCODE_CHANNEL_UP); assertEquals("Now14.il@SD", id())
             a.findViewById<View>(R.id.favourite).performClick()
             assertFalse(Store(ctx).isFavourite("Now14.il@SD"))
             key(KeyEvent.KEYCODE_DPAD_DOWN); key(KeyEvent.KEYCODE_DPAD_DOWN); // the first one closes the buttons
@@ -345,7 +345,7 @@ class ScreensTest {
             waitFor("banner guide") { a.findViewById<View>(R.id.bannerGuide).visibility == View.VISIBLE }
             assertTrue("ארץ נהדרת" in a.findViewById<TextView>(R.id.bannerNext).text)
             shot(a.window.decorView, "player")
-            key(KeyEvent.KEYCODE_DPAD_UP); assertEquals("קשת 12", name())
+            key(KeyEvent.KEYCODE_CHANNEL_UP); assertEquals("קשת 12", name())
             key(KeyEvent.KEYCODE_DPAD_DOWN); key(KeyEvent.KEYCODE_DPAD_DOWN); assertEquals("ערוץ 9 (רוסית)", name())
             key(KeyEvent.KEYCODE_1); key(KeyEvent.KEYCODE_4)
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
@@ -368,6 +368,42 @@ class ScreensTest {
             key(KeyEvent.KEYCODE_DPAD_RIGHT)
             assertEquals(View.GONE, a.findViewById<View>(R.id.schedule).visibility)
             assertEquals("עכשיו 14", name())
+        }
+    }
+
+    @Test fun menuOverThePicture() {
+        ActivityScenario.launch<PlayerActivity>(
+            android.content.Intent(ctx, PlayerActivity::class.java).putExtra(PlayerActivity.ID, "Kan11.il@SD")
+        ).onActivity { a ->
+            fun key(k: Int) { a.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, k)); a.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, k)); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100)) }
+            fun started() = shadowOf(a).nextStartedActivity
+            val top = a.findViewById<View>(R.id.top)
+            fun open() = top.visibility == View.VISIBLE
+            fun focused() = (a.window.decorView.findFocus() as? TextView)?.text?.toString()
+            shadowOf(Looper.getMainLooper()).idle()
+            key(KeyEvent.KEYCODE_DPAD_UP)
+            assertTrue(open()); assertEquals("the channel stays", "Kan11.il@SD", Store(ctx).lastId)
+            assertEquals("חיפוש", focused())
+            shot(a.window.decorView, "top_menu")
+            val seen = mutableListOf(focused()); repeat(5) { press(a, View.FOCUS_LEFT); seen += focused() }
+            assertEquals(listOf("חיפוש", "★ מועדפים", "לוח שידורים", "הוספת ערוצים", "הגדרות", "הגדרות"), seen)
+            key(KeyEvent.KEYCODE_DPAD_DOWN); assertFalse("down closes", open()); assertEquals("Kan11.il@SD", Store(ctx).lastId)
+            key(KeyEvent.KEYCODE_DPAD_UP); a.onBackPressedDispatcher.onBackPressed(); assertFalse("back closes", open()); assertFalse(a.isFinishing)
+            key(KeyEvent.KEYCODE_DPAD_UP); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(11)); assertFalse("closes by itself", open())
+            key(KeyEvent.KEYCODE_DPAD_UP); key(KeyEvent.KEYCODE_CHANNEL_UP); assertFalse(open()); assertEquals("Keshet12.il@SD", Store(ctx).lastId)
+
+            fun choose(id: Int) { key(KeyEvent.KEYCODE_DPAD_UP); a.findViewById<View>(id).performClick(); assertFalse(open()) }
+            choose(R.id.search); assertEquals(".SearchActivity", started().component!!.shortClassName)
+            choose(R.id.add); assertEquals(".AddActivity", started().component!!.shortClassName)
+            choose(R.id.guide); started().let { assertEquals(".GuideActivity", it.component!!.shortClassName); assertEquals("Keshet12.il@SD", it.getStringExtra(PlayerActivity.ID)) }
+            choose(R.id.favourites); started().let { assertEquals(".HomeActivity", it.component!!.shortClassName); assertEquals(Menu.FAVOURITES.key, it.getStringExtra(HomeActivity.MENU)) }
+            choose(R.id.settings); assertEquals("הגדרות", org.robolectric.shadows.ShadowDialog.getLatestDialog().findViewById<TextView>(R.id.title).text)
+            assertNull("settings open over the picture", started())
+            menuItem("במועדפים"); assertTrue(Store(ctx).startOnFavourites)
+        }
+        // Where the favourites button leads
+        ActivityScenario.launch<HomeActivity>(android.content.Intent(ctx, HomeActivity::class.java).putExtra(HomeActivity.MENU, Menu.FAVOURITES.key)).onActivity { a ->
+            waitFor("favourites") { a.findViewById<TextView>(R.id.title).text.toString() == Menu.FAVOURITES.title(a) }
         }
     }
 

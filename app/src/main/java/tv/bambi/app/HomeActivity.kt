@@ -77,9 +77,9 @@ class HomeActivity : AppCompatActivity() {
         findViewById<View>(R.id.favourites).setOnClickListener { open(Menu.FAVOURITES) }
         findViewById<View>(R.id.guide).setOnClickListener { startActivity(Intent(this, GuideActivity::class.java)) }
         findViewById<View>(R.id.add).setOnClickListener { startActivity(Intent(this, AddActivity::class.java)) }
-        findViewById<View>(R.id.settings).setOnClickListener { settings() }
+        findViewById<View>(R.id.settings).setOnClickListener { settings { open(Menu.LIVE) } }
 
-        state?.getString("menu")?.let { menu = Menu(it) }
+        (state?.getString("menu") ?: intent.getStringExtra(MENU))?.let { menu = Menu(it) }
         if (state == null && store.startOnFavourites && store.favourites.isNotEmpty()) menu = Menu.FAVOURITES
         onBackPressedDispatcher.addCallback(this) {
             val from = menu
@@ -90,13 +90,13 @@ class HomeActivity : AppCompatActivity() {
             }
         }
 
-        refresh(force = false)
-        val opening = state == null && SPLASH_MS > 0 && !skipOpening
+        refreshChannels(force = false)
+        val opening = state == null && !intent.hasExtra(MENU) && SPLASH_MS > 0 && !skipOpening
         skipOpening = false
         if (opening) {
             splash = SplashView(this).also { addContentView(it, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)) }
             window.decorView.postDelayed(endSplash, SPLASH_MS)
-        } else if (state == null) opened()
+        } else if (state == null && !intent.hasExtra(MENU)) opened()
     }
 
     /** The opening animation, while it is on; the home screen loads behind it. */
@@ -131,6 +131,12 @@ class HomeActivity : AppCompatActivity() {
 
     private fun checkForUpdateNowAndThen() {
         if (System.currentTimeMillis() - store.updateCheckedAt > 12 * 60 * 60 * 1000L) checkForUpdate(asked = false)
+    }
+
+    /** From the menu over the picture. */
+    override fun onNewIntent(i: Intent) {
+        super.onNewIntent(i)
+        i.getStringExtra(MENU)?.let { refreshChannels(force = false); open(Menu(it)) }
     }
 
     override fun onStart() {
@@ -273,70 +279,13 @@ class HomeActivity : AppCompatActivity() {
         showMenu(this, c.label, items)
     }
 
-    private fun settings() {
-        val on = store.startOnLast
-        showMenu(this, "הגדרות", listOf(
-            Item("בפתיחה, ישר לערוץ האחרון: " + if (on) "פעיל" else "כבוי") { store.startOnLast = !on; settings() },
-            Item("לפתוח את האפליקציה במועדפים: " + if (store.startOnFavourites) "פעיל" else "כבוי") {
-                store.startOnFavourites = !store.startOnFavourites; settings()
-            },
-            Item("״עדיין צופה?״: " + if (store.askAfterHours == 0) "כבוי" else "אחרי ${store.askAfterHours} שעות") {
-                showMenu(this, "מתי לשאול ״עדיין צופה?״", listOf(2, 3, 4, 6, 0).map { h ->
-                    Item((if (h == 0) "לא לשאול" else "אחרי $h שעות") + if (h == store.askAfterHours) "  ✓" else "") { store.askAfterHours = h; settings() }
-                }, "אם לא לוחצים על השלט במשך הזמן הזה, ואין תשובה, השידור נעצר.")
-            },
-            Item("תזכורות: " + Reminders.all(this).size.let { if (it == 0) "אין" else "$it" }) { reminders() },
-            Item("עדכון קישורי הערוצים") { refresh(force = true) },
-            Item("בדיקה אם יש גרסה חדשה") { checkForUpdate(asked = true) },
-            Item("חזרה לרשימת הערוצים המקורית") {
-                showMenu(this, "למחוק את הרשימה ולהתחיל מחדש?", listOf(
-                    Item("לא, להשאיר") {},
-                    Item("כן, להתחיל מחדש") { store.reset(); refresh(force = false); open(Menu.LIVE) },
-                ))
-            },
-            Item("גרסה ${BuildConfig.VERSION_NAME} · סגירה") {},
-        ))
-    }
-
-    private fun reminders() {
-        val list = Reminders.all(this)
-        if (list.isEmpty()) return toast("אין תזכורות. קובעים אותן בלוח השידורים, בלחיצה על תוכנית.")
-        val names = store.channels.associate { it.id to it.label }
-        showMenu(this, "תזכורות", list.take(7).map { r ->
-            Item("${Reminders.moment(r.start)}  ·  ${r.title}  ·  ${names[r.channelId].orEmpty()}") {
-                showMenu(this, r.title, listOf(
-                    Item("להשאיר") { reminders() },
-                    Item("לבטל את התזכורת") { Reminders.remove(this, r); toast("התזכורת בוטלה") },
-                ))
-            }
-        } + Item("סגירה") {})
-    }
-
-    private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
-
-    private fun refresh(force: Boolean) {
-        lifecycleScope.launch {
-            var failed = false
-            val latest = store.channels.map { it.country }.filter { it.isNotEmpty() }.distinct().flatMap { code ->
-                try {
-                    Repo.country(applicationContext, code, force)
-                } catch (e: IOException) {
-                    failed = true
-                    emptyList()
-                }
-            }
-            store.refresh(latest)
-            if (force) Toast.makeText(
-                this@HomeActivity, if (failed) "אין חיבור לאינטרנט. הקישורים לא עודכנו." else "הקישורים עודכנו", Toast.LENGTH_LONG,
-            ).show()
-        }
-    }
-
     internal companion object {
         /** How long the opening stays on; tests turn it off. */
         var SPLASH_MS = 3_300L
         /** Coming from the code screen, right after the animation. */
         var skipOpening = false
+        /** Which menu to open, by its key. */
+        const val MENU = "menu"
         private const val ALL = "*"
         private const val COLUMNS = 5
     }
