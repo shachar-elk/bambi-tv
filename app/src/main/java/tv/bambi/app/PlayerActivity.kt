@@ -48,7 +48,10 @@ class PlayerActivity : AppCompatActivity() {
     private lateinit var playPause: TextView
     private lateinit var channels: List<Channel>
     /** The channels of the current menu: what up/down and the side list go through. */
-    private val menu get() = channels.filter { it.section == current.section }
+    private val menu: List<Channel>
+        get() = favourites.takeIf { list -> list.any { it.id == current.id } } ?: channels.filter { it.menu == current.menu }
+    /** Filled when the channel was opened from the favourites. */
+    private var favourites = emptyList<Channel>()
     private lateinit var current: Channel
 
     private var player: ExoPlayer? = null
@@ -76,7 +79,7 @@ class PlayerActivity : AppCompatActivity() {
         bindLogo(v, c)
         v.findViewById<TextView>(R.id.name).apply { text = c.label; isSelected = c.id == current.id }
         v.findViewById<TextView>(R.id.sub).text = Guide.now(c)?.title ?: c.groups.joinToString(" · ", transform = Hebrew::category)
-        v.findViewById<TextView>(R.id.mark).text = c.number.toString()
+        v.findViewById<TextView>(R.id.mark).text = if (store.isFavourite(c.id)) "★ ${c.number}" else c.number.toString()
     }) { closePanels(); if (it.id != current.id) tune(it) else showBanner() }
 
     private val programmes = ListAdapter<Programme>(R.layout.programme, { it.start }, ::bindProgramme) { closePanels() }
@@ -108,6 +111,8 @@ class PlayerActivity : AppCompatActivity() {
 
         val preview = intent.getStringExtra(PREVIEW)
         channels = if (preview != null) listOf(Channel.fromJson(JSONObject(preview))) else store.channels
+        if (intent.getBooleanExtra(FAVOURITES, false)) favourites = store.favourites
+        findViewById<View>(R.id.favourite).apply { isVisible = preview == null; setOnClickListener { toggleFavourite() } }
         val id = state?.getString(ID) ?: intent.getStringExtra(ID)
         current = channels.firstOrNull { it.id == id } ?: channels.firstOrNull() ?: return finish()
         if (preview != null) findViewById<TextView>(R.id.bannerHint).text = "צפייה לניסיון  ·  חזרה: לרשימת הערוצים להוספה"
@@ -316,6 +321,13 @@ class PlayerActivity : AppCompatActivity() {
         openControls(focus = !controls.isVisible)
     }
 
+    private fun toggleFavourite() {
+        val on = store.toggleFavourite(current.id)
+        if (intent.getBooleanExtra(FAVOURITES, false)) favourites = store.favourites
+        Toast.makeText(this, if (on) "${current.label} נוסף למועדפים" else "${current.label} הוסר מהמועדפים", Toast.LENGTH_SHORT).show()
+        openControls(focus = false)
+    }
+
     private fun skip(by: Long) {
         val p = player ?: return
         TimeShift.to(p, TimeShift.behind(p) - by)
@@ -353,6 +365,7 @@ class PlayerActivity : AppCompatActivity() {
         dim(R.id.skipForward, shownBehind == 0L)
         dim(R.id.toLive, shownBehind == 0L && !paused)
         dim(R.id.toStart, programmeStart(p) == null)
+        findViewById<TextView>(R.id.favourite).text = if (store.isFavourite(current.id)) "★ מועדף" else "☆ מועדף"
         playPause.text = if (paused) "המשך" else "השהיה"
         findViewById<ProgressBar>(R.id.shiftBar).progress =
             if (reach <= 0) 1000 else (1000 - 1000 * shownBehind / reach).toInt().coerceIn(0, 1000)
@@ -480,6 +493,7 @@ class PlayerActivity : AppCompatActivity() {
     companion object {
         const val ID = "id"
         const val PREVIEW = "preview"
+        const val FAVOURITES = "favourites"
         private val OK = setOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER)
         private const val STALL_MS = 20_000L
         private const val RETRY_MS = 15_000L

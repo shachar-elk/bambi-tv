@@ -34,7 +34,8 @@
                 <TextView android:id="@+id/skipBack" style="@style/Pill" android:layout_marginEnd="10dp" android:text="30 שניות אחורה" />
                 <TextView android:id="@+id/playPause" style="@style/Pill" android:layout_marginEnd="10dp" android:text="השהיה" />
                 <TextView android:id="@+id/skipForward" style="@style/Pill" android:layout_marginEnd="10dp" android:text="30 שניות קדימה" />
-                <TextView android:id="@+id/toLive" style="@style/Pill" android:layout_marginEnd="10dp" android:text="לשידור חי" android:nextFocusRight="@id/toLive" />
+                <TextView android:id="@+id/toLive" style="@style/Pill" android:layout_marginEnd="10dp" android:text="לשידור חי" android:nextFocusRight="@+id/favourite" />
+                <TextView android:id="@id/favourite" style="@style/Pill" android:nextFocusRight="@id/favourite" />
             </LinearLayout>
             <TextView android:id="@+id/shiftReach" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:gravity="center" android:textColor="@color/cream_dim" android:textSize="15sp" />
         </LinearLayout>

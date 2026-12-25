@@ -39,6 +39,11 @@ object Repo {
         return top.sortedBy { popular.indexOf(it.code) } + rest.sortedWith { a, b -> collator.compare(a.name, b.name) }
     }
 
+    @Volatile private var names: Map<String, String>? = null
+
+    fun countryName(ctx: Context, code: String): String =
+        (names ?: countries(ctx).associate { it.code to it.name }.also { names = it })[code] ?: code.uppercase()
+
     /** An empty list means the country has no channels. Throws [IOException] when offline with no saved copy. */
     suspend fun country(ctx: Context, code: String, force: Boolean = false): List<Channel> = withContext(Dispatchers.IO) {
         try {

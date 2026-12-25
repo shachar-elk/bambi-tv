@@ -10,6 +10,7 @@
             android:layout_marginStart="10dp" android:text="@string/app_name" />
         <TextClock android:id="@+id/clock" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
             android:layout_marginStart="24dp" android:format12Hour="H:mm" android:format24Hour="H:mm" android:textSize="22sp" android:textColor="@color/cream_dim" />
+        <TextView android:id="@+id/favourites" style="@style/Pill" android:layout_marginEnd="12dp" android:text="★ מועדפים" />
         <TextView android:id="@+id/guide" style="@style/Pill" android:layout_marginEnd="12dp" android:text="לוח שידורים" />
         <TextView android:id="@+id/add" style="@style/Pill" android:text="הוספת ערוצים" />
         <TextView android:id="@+id/settings" style="@style/Pill" android:layout_marginStart="12dp" android:text="הגדרות" />
@@ -22,10 +23,17 @@
             android:textAlignment="viewEnd" android:textColor="@color/cream_dim" android:textSize="15sp" />
     </LinearLayout>
 
+    <androidx.recyclerview.widget.RecyclerView android:id="@+id/topics" android:layout_width="match_parent" android:layout_height="46dp" android:layout_marginTop="4dp"
+        android:clipToPadding="false" android:paddingStart="40dp" android:paddingEnd="40dp" android:visibility="gone" />
+
     <androidx.recyclerview.widget.RecyclerView android:id="@+id/grid"
         android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
         android:clipToPadding="false" android:paddingStart="40dp" android:paddingEnd="40dp" android:paddingTop="4dp" android:paddingBottom="4dp" />
 
     <LinearLayout android:id="@+id/menus" android:layout_width="match_parent" android:layout_height="wrap_content" android:baselineAligned="false"
-        android:paddingStart="40dp" android:paddingEnd="40dp" android:paddingBottom="22dp" />
+        android:paddingStart="40dp" android:paddingEnd="40dp" />
+
+    <androidx.recyclerview.widget.RecyclerView android:id="@+id/countries" android:layout_width="match_parent" android:layout_height="52dp" android:layout_marginTop="4dp"
+        android:clipToPadding="false" android:paddingStart="40dp" android:paddingEnd="40dp" android:visibility="gone" />
+    <View android:id="@+id/bottom" android:layout_width="match_parent" android:layout_height="22dp" />
 </LinearLayout>

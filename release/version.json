@@ -1,6 +1,6 @@
 {
-  "versionCode": 6,
-  "versionName": "1.4",
-  "notes": "עצירה וחזרה אחורה בשידור חי: בזמן צפייה, לחיצה ארוכה על אישור.",
-  "sha256": "755285afa702a7da15a38c423b05a5a4220ee510f2a1f4003ddbf0166d2070fa"
+  "versionCode": 7,
+  "versionName": "1.5",
+  "notes": "מועדפים, ותפריט לכל מדינה שהוספת ממנה ערוצים.",
+  "sha256": "fd5497cc41b8fad88eec1cd34b58741698353ea6f646ef7eb612f48afed65e66"
 }

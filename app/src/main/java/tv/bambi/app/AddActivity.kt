@@ -146,9 +146,10 @@ class AddActivity : AppCompatActivity() {
 
     private fun toggle(c: Channel) {
         if (c.id in chosen) store.remove(c.id) else {
-            store.add(c)
+            val added = c.copy(addedFrom = if (search.text.isBlank()) country?.code.orEmpty() else "", section = Section.of(c))
+            store.add(added)
             toast?.cancel()
-            toast = Toast.makeText(this, "נוסף לתפריט ${Section.of(c).title}", Toast.LENGTH_SHORT).apply { show() }
+            toast = Toast.makeText(this, "נוסף לתפריט ${added.menu.title(this)}", Toast.LENGTH_SHORT).apply { show() }
         }
         chosen = store.channels.map { it.id }.toSet()
         channels.refresh(c)

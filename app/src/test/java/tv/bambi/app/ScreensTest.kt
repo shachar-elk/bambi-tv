@@ -72,14 +72,29 @@ class ScreensTest {
         val x = Channel("X.fr@SD", "X", "http://x", groups = listOf("Sports"))
         s.add(x); s.add(x)
         assertEquals(total + 1, s.channels.size)
-        s.move("X.fr@SD", 0)
-        val number = menu(Section.SPORTS)[0].also { assertEquals("X.fr@SD", it.id) }.number
+        val france = Menu.country("fr")
+        assertTrue("not among the Israeli sports channels", Menu.of(Section.SPORTS).channels(s).none { it.id == x.id })
+        s.add(Channel("Y.fr@SD", "Y", "http://y"))
+        s.move("Y.fr@SD", 0)
+        assertEquals(listOf("Y.fr@SD", "X.fr@SD"), france.channels(s).map { it.id })
+        s.remove("Y.fr@SD")
+        val number = france.channels(s)[0].number
         s.refresh(listOf(x.copy(url = "http://new")))
-        assertEquals("http://new", menu(Section.SPORTS)[0].url)
-        assertEquals(number, menu(Section.SPORTS)[0].number)
+        assertEquals("http://new", france.channels(s)[0].url)
+        assertEquals(number, france.channels(s)[0].number)
         s.moveToSection("X.fr@SD", Section.LIVE)
         assertEquals("X.fr@SD", menu(Section.LIVE).last().id)
+        assertEquals(Menu.LIVE, s.channels.first { it.id == x.id }.menu)
+        assertTrue(s.toggleFavourite(x.id)); assertTrue(s.toggleFavourite("Kan11.il@SD"))
+        s.moveFavourite("Kan11.il@SD", 0)
+        assertEquals(listOf("Kan11.il@SD", x.id), s.favourites.map { it.id })
+        assertTrue("a favourite stays in its menu", menu(Section.LIVE).any { it.id == "Kan11.il@SD" })
+        // Added from Lebanon's list although it is registered in the Emirates
+        val z = Channel("Z.ae@SD", "Z", "http://z", addedFrom = "lb")
+        assertEquals("לבנון", Channel.fromJson(z.toJson()).menu.title(ctx))
+        assertEquals(Menu.country("ae"), z.copy(addedFrom = "").menu)
         s.remove("X.fr@SD")
+        assertEquals(listOf("Kan11.il@SD"), s.favourites.map { it.id })
         assertEquals(total, s.channels.size)
         s.channels = emptyList()
         assertEquals(0, s.channels.size)
@@ -106,6 +121,85 @@ class ScreensTest {
             a.onBackPressedDispatcher.onBackPressed()
             waitFor("back to menu tile") { kids.isFocused }
             shot(a.window.decorView, "home_menus")
+        }
+    }
+
+    @Test fun countriesAndFavourites() {
+        val s = Store(ctx)
+        for (i in 1..12) s.add(Channel("F$i.fr@SD", "Chaîne $i", "http://f$i", groups = listOf(if (i % 3 == 0) "Sports" else "News")))
+        for (i in 1..2) s.add(Channel("L$i.lb@SD", "Lebanon $i", "http://l$i", groups = listOf("News")))
+        for (c in listOf("us", "uk", "de", "gr", "ae")) s.add(Channel("Q.$c@SD", "Q", "http://$c"))
+        ActivityScenario.launch(HomeActivity::class.java).onActivity { a ->
+            val grid = a.findViewById<RecyclerView>(R.id.grid)
+            val countries = a.findViewById<RecyclerView>(R.id.countries)
+            val title = { a.findViewById<TextView>(R.id.title).text.toString() }
+            fun menuItem(text: String) {
+                val d = org.robolectric.shadows.ShadowDialog.getLatestDialog()
+                val rows = d.findViewById<android.view.ViewGroup>(R.id.menu)
+                (0 until rows.childCount).map { rows.getChildAt(it) as TextView }.first { text in it.text }.performClick()
+            }
+            waitFor("home") { grid.focusedChild != null && countries.childCount > 1 }
+            waitFor("guide on card") { grid.getChildAt(0).findViewById<TextView>(R.id.now).text == "חדשות הערב" }
+            shot(a.window.decorView, "home_countries")
+            assertTrue("both rows of live channels fit", grid.getChildAt(9).bottom <= grid.height)
+            assertEquals("צרפת", countries.getChildAt(0).findViewById<TextView>(R.id.name).text)
+            // The remote reaches the countries and goes along them
+            repeat(3) { press(a, View.FOCUS_DOWN) }
+            assertNotNull("down reaches the countries", countries.focusedChild)
+            repeat(8) { press(a, View.FOCUS_LEFT) }
+            assertEquals(6, countries.getChildAdapterPosition(countries.focusedChild))
+            repeat(8) { press(a, View.FOCUS_RIGHT) }
+
+            countries.findViewHolderForAdapterPosition(0)!!.itemView.performClick()
+            waitFor("france") { title() == "צרפת" && grid.focusedChild != null }
+            assertEquals(12, grid.adapter!!.itemCount)
+            val topics = a.findViewById<RecyclerView>(R.id.topics)
+            waitFor("topics") { topics.childCount == 3 }
+            topics.getChildAt(2).performClick()
+            waitFor("sports only") { grid.adapter!!.itemCount == 4 && grid.childCount == 4 }
+            shot(a.window.decorView, "country")
+            grid.getChildAt(0).performLongClick(); menuItem("להוסיף למועדפים")
+            waitFor("star") { "★" in grid.getChildAt(0).findViewById<TextView>(R.id.number).text }
+            a.onBackPressedDispatcher.onBackPressed()
+            waitFor("back on the country") { countries.focusedChild != null && title() == "שידורים חיים" }
+
+            grid.getChildAt(1).performLongClick()
+            waitFor("menu laid out") { org.robolectric.shadows.ShadowDialog.getLatestDialog().findViewById<View>(R.id.menu).height > 0 }
+            shot(org.robolectric.shadows.ShadowDialog.getLatestDialog().findViewById(R.id.menu), "menu_long")
+            menuItem("להוסיף למועדפים")
+            a.findViewById<View>(R.id.favourites).performClick()
+            waitFor("favourites") { title() == "מועדפים" && grid.childCount == 2 && grid.focusedChild != null }
+            grid.getChildAt(1).performLongClick(); menuItem("למקום הראשון")
+            waitFor("order") { "קשת 12" in grid.getChildAt(0).findViewById<TextView>(R.id.name).text }
+            shot(a.window.decorView, "favourites")
+            a.onBackPressedDispatcher.onBackPressed()
+            waitFor("back on the button") { a.findViewById<View>(R.id.favourites).isFocused }
+
+            // Removing a country's last channel removes its tile
+            Store(ctx).channels.filter { it.menu.isCountry }.drop(1).forEach { Store(ctx).remove(it.id) }
+            countries.findViewHolderForAdapterPosition(0)!!.itemView.performClick()
+            waitFor("one left") { title() == "צרפת" && grid.childCount == 1 }
+            grid.getChildAt(0).performLongClick(); menuItem("להסיר מהרשימה")
+            waitFor("home again") { title() == "שידורים חיים" && countries.visibility == View.GONE && grid.focusedChild != null }
+        }
+    }
+
+    @Test fun zappingStaysInFavourites() {
+        val s = Store(ctx)
+        for (id in listOf("Now14.il@SD", "Baby.il@SD", "Kan11.il@SD")) { assertTrue(id, s.contains(id)); s.toggleFavourite(id) }
+        ActivityScenario.launch<PlayerActivity>(
+            android.content.Intent(ctx, PlayerActivity::class.java).putExtra(PlayerActivity.ID, "Now14.il@SD").putExtra(PlayerActivity.FAVOURITES, true)
+        ).onActivity { a ->
+            fun key(k: Int) { a.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, k)); a.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, k)) }
+            fun id() = Store(ctx).lastId
+            shadowOf(Looper.getMainLooper()).idle()
+            key(KeyEvent.KEYCODE_DPAD_UP); assertEquals("Baby.il@SD", id())
+            key(KeyEvent.KEYCODE_DPAD_UP); assertEquals("Kan11.il@SD", id())
+            key(KeyEvent.KEYCODE_DPAD_UP); assertEquals("Now14.il@SD", id())
+            a.findViewById<View>(R.id.favourite).performClick()
+            assertFalse(Store(ctx).isFavourite("Now14.il@SD"))
+            key(KeyEvent.KEYCODE_DPAD_DOWN); key(KeyEvent.KEYCODE_DPAD_DOWN); // the first one closes the buttons
+            assertEquals("off the favourites, back to the usual menu", "Channel13.il@SD", id())
         }
     }
 
