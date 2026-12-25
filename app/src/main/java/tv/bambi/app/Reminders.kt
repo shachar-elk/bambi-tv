@@ -74,7 +74,7 @@ object Reminders : Application.ActivityLifecycleCallbacks {
     }
 
     private fun remindOn(a: Activity) {
-        if (dialog?.isShowing == true || a.isFinishing || a is HomeActivity && a.isOpening) return
+        if (dialog?.isShowing == true || a.isFinishing || a is LockActivity || a is HomeActivity && a.isOpening) return
         val now = System.currentTimeMillis()
         val r = all(a, now).firstOrNull { it.start - AHEAD_MS <= now } ?: return
         remove(a, r)

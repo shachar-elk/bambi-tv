@@ -16,6 +16,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -33,6 +34,8 @@ import java.time.Duration
 class PlaybackTest {
     @get:Rule val codecs: ShadowMediaCodecConfig = ShadowMediaCodecConfig.forAllSupportedMimeTypes()
     private val ctx = ApplicationProvider.getApplicationContext<android.app.Application>()
+
+    @Before fun noCode() { Access.url = "" }
 
     private fun open(url: String, check: (PlayerActivity, (String, () -> Boolean) -> Unit) -> Unit) {
         val c = Channel("t", "Test", url)

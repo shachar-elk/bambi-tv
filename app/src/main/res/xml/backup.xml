@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The access of one TV must not travel to another one in a backup -->
+<full-backup-content><exclude domain="sharedpref" path="access.xml" /></full-backup-content>

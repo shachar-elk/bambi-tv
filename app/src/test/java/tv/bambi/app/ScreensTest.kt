@@ -43,7 +43,7 @@ class ScreensTest {
     }
 
     // Remote control, not touch: otherwise nothing can take focus
-    @Before fun remoteControl() { InstrumentationRegistry.getInstrumentation().setInTouchMode(false); HomeActivity.SPLASH_MS = 0; PlayerActivity.HOUR_MS = 3_600_000 }
+    @Before fun remoteControl() { InstrumentationRegistry.getInstrumentation().setInTouchMode(false); HomeActivity.SPLASH_MS = 0; HomeActivity.skipOpening = false; Access.url = ""; PlayerActivity.HOUR_MS = 3_600_000 }
 
     private fun waitFor(what: String, ok: () -> Boolean) {
         val end = System.currentTimeMillis() + 40_000
@@ -244,7 +244,7 @@ class ScreensTest {
         ActivityScenario.launch(HomeActivity::class.java).onActivity { a ->
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(300))
             val splash = find(a.window.decorView)!!
-            for (t in listOf(0.4f, 0.9f, 1.4f, 2.8f)) {
+            for (t in listOf(0.4f, 0.9f, 1.4f, 2.4f, 3.2f)) {
                 val b = Bitmap.createBitmap(splash.width, splash.height, Bitmap.Config.ARGB_8888)
                 splash.drawAt(Canvas(b), t)
                 File("build/shots").mkdirs(); File("build/shots/splash_$t.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 90, it) }

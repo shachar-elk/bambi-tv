@@ -38,6 +38,8 @@ class SplashView @JvmOverloads constructor(context: Context, attrs: AttributeSet
     private val small = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = ResourcesCompat.getFont(context, R.font.heebo); textAlign = Paint.Align.CENTER; color = DIM
     }
+    private val eye = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND }
+    private val lid = Path().apply { moveTo(59.6f, 57.6f); quadTo(63.5f, 52.4f, 67.4f, 57.6f) }
     private var hills = emptyList<Hill>()
     private val fireflies = Random(7).let { r -> List(26) { Firefly(r.nextFloat(), 0.35f + 0.6f * r.nextFloat(), 0.6f + r.nextFloat(), 6.28f * r.nextFloat(), 0.6f + r.nextFloat()) } }
 
@@ -47,7 +49,6 @@ class SplashView @JvmOverloads constructor(context: Context, attrs: AttributeSet
         sky.shader = LinearGradient(0f, 0f, 0f, hf, intArrayOf(0xFF07100D.toInt(), 0xFF12201C.toInt(), 0xFF2C463D.toInt()), null, Shader.TileMode.CLAMP)
         glow.shader = RadialGradient(0f, 0f, hf * 0.52f, intArrayOf(0xB3E39A55.toInt(), 0x40E39A55, 0x00E39A55), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
         letters.textSize = hf * 0.17f
-        small.textSize = hf * 0.036f
         hills = listOf(
             Hill(0xFF1F362F.toInt(), hill(w, hf, 0.66f, 0.05f, 1.3f, 0.4f, 0.09f, 3), 0f),
             Hill(0xFF152621.toInt(), hill(w, hf, 0.76f, 0.04f, 1.9f, 2.1f, 0.13f, 5), 0.1f),
@@ -75,6 +76,27 @@ class SplashView @JvmOverloads constructor(context: Context, attrs: AttributeSet
             }
             addRect(x - size * 0.03f, base - size * 0.2f, x + size * 0.03f, base + size * 0.05f, Path.Direction.CW)
         }
+    }
+
+    /** Covers the eye on the right with fur and closes it into a curved line. Numbers are in the drawing's own units. */
+    private fun drawWink(canvas: Canvas, size: Float, closed: Float) {
+        canvas.save()
+        canvas.translate(-size / 2, -size / 2)
+        canvas.scale(size / 80, size / 58)
+        canvas.translate(-14f, -29.5f)
+        eye.style = Paint.Style.FILL
+        eye.color = ORANGE
+        canvas.drawOval(58.9f, 50.4f, 68.1f, 61.6f, eye)
+        eye.color = BARK
+        if (closed < 0.75f) {
+            val half = 5 * (1 - closed)
+            canvas.drawOval(59.5f, 56 - half, 67.5f, 56 + half, eye)
+        } else {
+            eye.style = Paint.Style.STROKE
+            eye.strokeWidth = 1.5f
+            canvas.drawPath(lid, eye)
+        }
+        canvas.restore()
     }
 
     /** 0 to 1 between two moments, in seconds. */
@@ -108,14 +130,17 @@ class SplashView @JvmOverloads constructor(context: Context, attrs: AttributeSet
             canvas.restore()
         }
 
+        // Closes one eye once the name is in place
+        val wink = smooth(part(t, 2.05f, 2.2f)) * (1 - smooth(part(t, 2.6f, 2.8f)))
         val pop = part(t, 0.6f, 1.15f)
         if (pop > 0) {
             val size = h * 0.3f * max(0f, bounce(pop))
             canvas.save()
             canvas.translate(cx, moonY + h * 0.01f)
-            canvas.rotate(3f * sin(t * 2.2f) * pop)
+            canvas.rotate(3f * sin(t * 2.2f) * pop + 7f * wink)
             fawn.setBounds((-size / 2).toInt(), (-size / 2).toInt(), (size / 2).toInt(), (size / 2).toInt())
             fawn.draw(canvas)
+            if (wink > 0) drawWink(canvas, size, wink)
             canvas.restore()
         }
 
@@ -129,6 +154,10 @@ class SplashView @JvmOverloads constructor(context: Context, attrs: AttributeSet
             canvas.drawCircle(x, y, h * 0.0035f * f.size, light)
         }
 
+        small.textSize = h * 0.05f
+        small.alpha = (255 * part(t, 0.85f, 1.15f)).toInt()
+        canvas.drawText("טוען את", cx, h * 0.598f, small)
+
         val name = context.getString(R.string.app_name)
         var x = cx - letters.measureText(name) / 2
         val dot = name.indexOf('.')
@@ -140,6 +169,7 @@ class SplashView @JvmOverloads constructor(context: Context, attrs: AttributeSet
             x += letters.measureText(ch.toString())
         }
 
+        small.textSize = h * 0.036f
         small.alpha = (255 * part(t, 1.7f, 2.1f)).toInt()
         canvas.drawText("\u200Fגרסה ${BuildConfig.VERSION_NAME}", cx, h * 0.845f, small)
     }
@@ -147,6 +177,7 @@ class SplashView @JvmOverloads constructor(context: Context, attrs: AttributeSet
     private companion object {
         const val CREAM = 0xFFFBF1E3.toInt()
         const val ORANGE = 0xFFE39A55.toInt()
+        const val BARK = 0xFF2A1709.toInt()
         const val GOLD = 0xFFFFD28A.toInt()
         val DIM = Color.rgb(200, 212, 205)
     }

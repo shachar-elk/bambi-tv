@@ -10,6 +10,11 @@ val signing = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 
+val access = Properties().apply {
+    val f = rootProject.file("access.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+
 android {
     namespace = "tv.bambi.app"
     compileSdk = 35
@@ -17,8 +22,10 @@ android {
         applicationId = "tv.bambi.app"
         minSdk = 21
         targetSdk = 35
-        versionCode = 9
-        versionName = "1.7"
+        versionCode = 10
+        versionName = "1.8"
+        // The address that checks access codes stays out of the public repository
+        buildConfigField("String", "ACCESS_URL", "\"${access.getProperty("url", "")}\"")
     }
     signingConfigs {
         create("release") {

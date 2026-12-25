@@ -91,7 +91,9 @@ class HomeActivity : AppCompatActivity() {
         }
 
         refresh(force = false)
-        if (state == null && SPLASH_MS > 0) {
+        val opening = state == null && SPLASH_MS > 0 && !skipOpening
+        skipOpening = false
+        if (opening) {
             splash = SplashView(this).also { addContentView(it, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)) }
             window.decorView.postDelayed(endSplash, SPLASH_MS)
         } else if (state == null) opened()
@@ -102,12 +104,14 @@ class HomeActivity : AppCompatActivity() {
     val isOpening get() = splash != null
     private val endSplash = Runnable {
         val v = splash ?: return@Runnable
+        if (!Access.allow(this)) return@Runnable // the animation stays until the code screen covers it
         splash = null
         v.animate().alpha(0f).setDuration(350).withEndAction { (v.parent as? ViewGroup)?.removeView(v) }.start()
         if (!isFinishing && !isDestroyed) opened()
     }
 
     private fun opened() {
+        if (Access.state(this) != Access.State.OPEN) return
         val last = store.lastId
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.CREATED) && store.startOnLast && last != null && store.contains(last)) watch(last)
         else if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) checkForUpdateNowAndThen()
@@ -308,45 +312,6 @@ class HomeActivity : AppCompatActivity() {
         } + Item("סגירה") {})
     }
 
-    private fun checkForUpdate(asked: Boolean) {
-        lifecycleScope.launch {
-            val update = try {
-                Updater.check()
-            } catch (e: IOException) {
-                if (asked) toast("לא הצלחנו לבדוק. כדאי לנסות שוב מאוחר יותר.")
-                return@launch
-            }
-            store.updateCheckedAt = System.currentTimeMillis()
-            when {
-                update == null -> if (asked) toast("זו הגרסה החדשה ביותר")
-                // Never pop up over the player
-                lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) -> offer(update)
-                else -> store.updateCheckedAt = 0
-            }
-        }
-    }
-
-    private fun offer(u: Updater.Update) = showMenu(this, "יש גרסה חדשה: ${u.name}", listOf(
-        Item("לעדכן עכשיו") { update(u) },
-        Item("לא עכשיו") {},
-    ), u.notes)
-
-    private fun update(u: Updater.Update) {
-        val dialog = showMenu(this, "מוריד את העדכון…", emptyList())
-        val title = dialog.findViewById<TextView>(R.id.title)!!
-        val job = lifecycleScope.launch {
-            try {
-                val apk = Updater.download(applicationContext, u) { title.text = "מוריד את העדכון… $it%" }
-                if (!Updater.install(this@HomeActivity, apk)) toast("הטלוויזיה הזו לא מאפשרת להתקין מכאן")
-            } catch (e: IOException) {
-                toast("ההורדה לא הצליחה. כדאי לנסות שוב.")
-            } finally {
-                dialog.dismiss()
-            }
-        }
-        dialog.setOnCancelListener { job.cancel() }
-    }
-
     private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
 
     private fun refresh(force: Boolean) {
@@ -369,7 +334,9 @@ class HomeActivity : AppCompatActivity() {
 
     internal companion object {
         /** How long the opening stays on; tests turn it off. */
-        var SPLASH_MS = 3_000L
+        var SPLASH_MS = 3_300L
+        /** Coming from the code screen, right after the animation. */
+        var skipOpening = false
         private const val ALL = "*"
         private const val COLUMNS = 5
     }
