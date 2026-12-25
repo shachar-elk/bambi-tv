@@ -14,6 +14,7 @@ import androidx.activity.addCallback
 import androidx.annotation.OptIn
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDialog
+import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.AudioAttributes
@@ -44,13 +45,14 @@ class PlayerActivity : AppCompatActivity() {
     private lateinit var store: Store
     private lateinit var video: PlayerView
     private lateinit var list: RecyclerView
+    private lateinit var icons: RecyclerView
     private lateinit var banner: View
     private lateinit var schedule: View
     private lateinit var digits: TextView
     private lateinit var controls: View
     private lateinit var playPause: TextView
     private lateinit var channels: List<Channel>
-    /** The channels of the current menu: what up/down and the side list go through. */
+    /** The channels of the current menu: what CH+/CH- and the side lists go through. */
     private val menu: List<Channel>
         get() = favourites.takeIf { list -> list.any { it.id == current.id } } ?: channels.filter { it.menu == current.menu }
     /** Filled when the channel was opened from the favourites. */
@@ -76,6 +78,7 @@ class PlayerActivity : AppCompatActivity() {
     private var ignoreOk = false
     private lateinit var topMenu: View
     private val hideTop = Runnable { closeTop() }
+    private val hideIcons = Runnable { closeIcons() }
     private val stalled = Runnable { nextAttempt() }
     private val retry = Runnable { tune(current, quiet = true) }
     /** Nobody answered "still watching?", so the broadcast was stopped. */
@@ -90,6 +93,16 @@ class PlayerActivity : AppCompatActivity() {
         v.findViewById<TextView>(R.id.name).apply { text = c.label; isSelected = c.id == current.id }
         v.findViewById<TextView>(R.id.sub).text = Guide.now(c)?.title ?: c.groups.joinToString(" · ", transform = Hebrew::category)
         v.findViewById<TextView>(R.id.mark).text = if (store.isFavourite(c.id)) "★ ${c.number}" else c.number.toString()
+    }) { closePanels(); if (it.id != current.id) tune(it) else showBanner() }
+
+    private val iconAdapter = ListAdapter<Channel>(R.layout.channel_icon, { it.id }, { v, c ->
+        bindLogo(v, c)
+        v.isSelected = c.id == current.id
+        v.findViewById<TextView>(R.id.name).text = c.label
+        v.findViewById<TextView>(R.id.sub).apply { text = Guide.now(c)?.title; isVisible = !text.isNullOrEmpty() }
+        val label = v.findViewById<View>(R.id.label)
+        label.isInvisible = !v.isFocused
+        v.setOnFocusChangeListener { _, focused -> label.isInvisible = !focused }
     }) { closePanels(); if (it.id != current.id) tune(it) else showBanner() }
 
     private val programmes = ListAdapter<Programme>(R.layout.programme, { it.start }, { v, p ->
@@ -112,6 +125,10 @@ class PlayerActivity : AppCompatActivity() {
         list.layoutManager = LinearLayoutManager(this)
         list.itemAnimator = null
         list.adapter = adapter
+        icons = findViewById(R.id.icons)
+        icons.layoutManager = LinearLayoutManager(this)
+        icons.itemAnimator = null
+        icons.adapter = iconAdapter
         schedule = findViewById(R.id.schedule)
         findViewById<RecyclerView>(R.id.programmes).apply {
             layoutManager = LinearLayoutManager(context); itemAnimator = null; adapter = programmes
@@ -143,7 +160,7 @@ class PlayerActivity : AppCompatActivity() {
         if (preview != null) findViewById<TextView>(R.id.bannerHint).text = "צפייה לניסיון  ·  חזרה: לרשימת הערוצים להוספה"
 
         onBackPressedDispatcher.addCallback(this) { when {
-                list.isVisible || schedule.isVisible || topMenu.isVisible -> closePanels()
+                list.isVisible || icons.isVisible || schedule.isVisible || topMenu.isVisible -> closePanels()
                 controls.isVisible -> closeBanner()
                 else -> finish()
             }
@@ -164,6 +181,7 @@ class PlayerActivity : AppCompatActivity() {
 
     override fun onStop() {
         super.onStop()
+        closePanels()
         handler.removeCallbacksAndMessages(null)
         question?.dismiss()
         search?.cancel()
@@ -280,7 +298,7 @@ class PlayerActivity : AppCompatActivity() {
             return
         }
         releasePlayer()
-        val advice = if (menu.size > 1) "\nאפשר לעבור ערוץ עם החץ למטה, או לבחור מהרשימה עם ״אישור״." else ""
+        val advice = if (menu.size > 1) "\nאפשר לעבור ערוץ עם החץ למטה." else ""
         showStatus("${current.label} לא זמין כרגע.$advice", spinner = false)
         handler.postDelayed(retry, RETRY_MS)
     }
@@ -488,7 +506,7 @@ class PlayerActivity : AppCompatActivity() {
         val lag = if (shownBehind > 0) "\u200E-${TimeShift.length(shownBehind)}\u200E" else ""
 
         findViewById<TextView>(R.id.shift).apply {
-            isVisible = !banner.isVisible && !topMenu.isVisible && !list.isVisible && !schedule.isVisible && (paused || shownBehind > 0)
+            isVisible = !banner.isVisible && !topMenu.isVisible && !icons.isVisible && !list.isVisible && !schedule.isVisible && (paused || shownBehind > 0)
             text = listOf(if (paused) "מושהה" else "", lag).filter { it.isNotEmpty() }.joinToString("  ")
         }
         if (!controls.isVisible || p == null) return
@@ -542,7 +560,35 @@ class PlayerActivity : AppCompatActivity() {
         list.focusItem(menu.indexOfFirst { it.id == current.id })
     }
 
-    private fun closePanels() { list.isVisible = false; schedule.isVisible = false; closeTop() }
+    /** The strip of logos on the right. It starts on the next channel, so that down and OK move one on. */
+    private fun openIcons() {
+        val menu = menu
+        if (menu.size < 2) return showBanner()
+        closeBanner()
+        iconAdapter.items = menu
+        icons.isVisible = true
+        updateShift()
+        keepIcons()
+        val next = (menu.indexOfFirst { it.id == current.id } + 1) % menu.size
+        icons.focusItem(next)
+        // In the middle of the screen, with the channel being watched above it
+        val middle = (resources.displayMetrics.heightPixels - 136 * resources.displayMetrics.density) / 2
+        (icons.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(next, middle.toInt())
+    }
+
+    private fun keepIcons() {
+        handler.removeCallbacks(hideIcons)
+        handler.postDelayed(hideIcons, 10_000)
+    }
+
+    private fun closeIcons() {
+        handler.removeCallbacks(hideIcons)
+        if (!icons.isVisible) return
+        icons.isVisible = false
+        updateShift()
+    }
+
+    private fun closePanels() { list.isVisible = false; schedule.isVisible = false; closeIcons(); closeTop() }
 
     // ---- remote control ----
 
@@ -573,6 +619,12 @@ class PlayerActivity : AppCompatActivity() {
             KeyEvent.KEYCODE_BACK -> return super.dispatchKeyEvent(e)
             else -> closeTop()
         }
+        if (icons.isVisible) when (e.keyCode) {
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, in OK -> { keepIcons(); return super.dispatchKeyEvent(e) }
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> { closeIcons(); return true }
+            KeyEvent.KEYCODE_BACK -> return super.dispatchKeyEvent(e)
+            else -> closeIcons()
+        }
         if (controls.isVisible) when (e.keyCode) {
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, in OK -> {
                 showBanner()
@@ -588,7 +640,7 @@ class PlayerActivity : AppCompatActivity() {
         }
         when (e.keyCode) {
             KeyEvent.KEYCODE_DPAD_UP -> if (e.repeatCount == 0) openTop()
-            KeyEvent.KEYCODE_DPAD_DOWN -> step(-1)
+            KeyEvent.KEYCODE_DPAD_DOWN -> if (e.repeatCount == 0) openIcons()
             in OK -> if (e.repeatCount == 0) okDown = true
             KeyEvent.KEYCODE_MENU -> if (e.repeatCount == 0) openList()
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_GUIDE -> if (e.repeatCount == 0) openSchedule()

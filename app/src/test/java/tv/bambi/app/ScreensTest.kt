@@ -305,7 +305,7 @@ class ScreensTest {
             key(KeyEvent.KEYCODE_CHANNEL_UP); assertEquals("Now14.il@SD", id())
             a.findViewById<View>(R.id.favourite).performClick()
             assertFalse(Store(ctx).isFavourite("Now14.il@SD"))
-            key(KeyEvent.KEYCODE_DPAD_DOWN); key(KeyEvent.KEYCODE_DPAD_DOWN); // the first one closes the buttons
+            key(KeyEvent.KEYCODE_DPAD_DOWN); key(KeyEvent.KEYCODE_CHANNEL_DOWN) // the first one closes the buttons
             assertEquals("off the favourites, back to the usual menu", "Channel13.il@SD", id())
         }
     }
@@ -346,7 +346,7 @@ class ScreensTest {
             assertTrue("ארץ נהדרת" in a.findViewById<TextView>(R.id.bannerNext).text)
             shot(a.window.decorView, "player")
             key(KeyEvent.KEYCODE_CHANNEL_UP); assertEquals("קשת 12", name())
-            key(KeyEvent.KEYCODE_DPAD_DOWN); key(KeyEvent.KEYCODE_DPAD_DOWN); assertEquals("ערוץ 9 (רוסית)", name())
+            key(KeyEvent.KEYCODE_CHANNEL_DOWN); key(KeyEvent.KEYCODE_CHANNEL_DOWN); assertEquals("ערוץ 9 (רוסית)", name())
             key(KeyEvent.KEYCODE_1); key(KeyEvent.KEYCODE_4)
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
             shot(a.window.decorView, "digits")
@@ -368,6 +368,38 @@ class ScreensTest {
             key(KeyEvent.KEYCODE_DPAD_RIGHT)
             assertEquals(View.GONE, a.findViewById<View>(R.id.schedule).visibility)
             assertEquals("עכשיו 14", name())
+        }
+    }
+
+    @Test fun iconsOverThePicture() {
+        ActivityScenario.launch<PlayerActivity>(
+            android.content.Intent(ctx, PlayerActivity::class.java).putExtra(PlayerActivity.ID, "Channel13.il@SD")
+        ).onActivity { a ->
+            fun key(k: Int) { a.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, k)); a.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, k)); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100)) }
+            val icons = a.findViewById<RecyclerView>(R.id.icons)
+            fun open() = icons.visibility == View.VISIBLE
+            fun at() = icons.focusedChild?.findViewById<TextView>(R.id.name)?.text?.toString()?.removePrefix("\u200F")
+            fun labels() = (0 until icons.childCount).count { icons.getChildAt(it).findViewById<View>(R.id.label).visibility == View.VISIBLE }
+            shadowOf(Looper.getMainLooper()).idle()
+            key(KeyEvent.KEYCODE_DPAD_DOWN); assertTrue(open())
+            waitFor("next channel") { at() == "עכשיו 14" }
+            assertEquals("nothing changes before OK", "Channel13.il@SD", Store(ctx).lastId)
+            assertEquals("only the focused one is named", 1, labels())
+            assertEquals("the watched one is marked", "רשת 13", (0 until icons.childCount).map { icons.getChildAt(it) }.single { it.isSelected }.findViewById<TextView>(R.id.name).text.toString().removePrefix("\u200F"))
+            shot(a.window.decorView, "icons")
+            press(a, View.FOCUS_UP); press(a, View.FOCUS_UP); assertEquals("קשת 12", at()); assertEquals(1, labels())
+            repeat(3) { key(KeyEvent.KEYCODE_DPAD_UP); press(a, View.FOCUS_UP) }; assertEquals("stays on the first", "כאן 11", at())
+            repeat(30) { key(KeyEvent.KEYCODE_DPAD_DOWN); press(a, View.FOCUS_DOWN); assertNotNull("down $it", at()) }
+            assertEquals("stays on the last", icons.adapter!!.itemCount - 1, icons.getChildAdapterPosition(icons.focusedChild))
+            assertEquals("Channel13.il@SD", Store(ctx).lastId)
+            a.onBackPressedDispatcher.onBackPressed(); assertFalse("back closes", open()); assertFalse(a.isFinishing)
+            key(KeyEvent.KEYCODE_DPAD_DOWN); key(KeyEvent.KEYCODE_DPAD_LEFT); assertFalse("a sideways key closes", open())
+            assertEquals(View.GONE, a.findViewById<View>(R.id.schedule).visibility)
+            key(KeyEvent.KEYCODE_DPAD_DOWN); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(11)); assertFalse("closes by itself", open())
+            key(KeyEvent.KEYCODE_DPAD_DOWN); waitFor("again") { at() == "עכשיו 14" }
+            key(KeyEvent.KEYCODE_DPAD_CENTER); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(300))
+            assertFalse(open()); assertEquals("down and OK move one on", "Now14.il@SD", Store(ctx).lastId)
+            assertEquals("the OK does not open the list", View.GONE, a.findViewById<View>(R.id.list).visibility)
         }
     }
 

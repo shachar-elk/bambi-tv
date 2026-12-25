@@ -41,7 +41,7 @@
             <TextView android:id="@+id/shiftReach" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:gravity="center" android:textColor="@color/cream_dim" android:textSize="15sp" />
         </LinearLayout>
         <TextView android:id="@+id/bannerHint" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:textColor="@color/cream_dim" android:textSize="15sp"
-            android:text="למעלה: תפריט  ·  למטה: ערוץ  ·  אישור: רשימה  ·  אישור ארוך: עצירה וחזרה אחורה  ·  ימינה: הקודם  ·  שמאלה: מה בהמשך" />
+            android:text="למעלה: תפריט  ·  למטה: ערוצים  ·  אישור: רשימה  ·  אישור ארוך: עצירה וחזרה אחורה  ·  ימינה: הקודם  ·  שמאלה: מה בהמשך" />
     </LinearLayout>
 
     <FrameLayout android:id="@+id/top" android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/scrim_top" android:paddingBottom="48dp" android:visibility="gone">
@@ -55,6 +55,9 @@
         android:background="@drawable/panel" android:paddingStart="24dp" android:paddingEnd="24dp" android:paddingTop="10dp" android:paddingBottom="10dp" android:textColor="@color/fawn" android:textSize="48sp" android:visibility="gone" />
 
     <tv.bambi.app.ColumnView android:id="@+id/list" android:layout_width="360dp" android:layout_height="match_parent" android:layout_gravity="start" android:background="#F012201C"
+        android:clipToPadding="false" android:paddingStart="32dp" android:paddingEnd="12dp" android:paddingTop="27dp" android:paddingBottom="27dp" android:visibility="gone" />
+
+    <tv.bambi.app.ColumnView android:id="@+id/icons" android:layout_width="440dp" android:layout_height="match_parent" android:layout_gravity="start" android:background="@drawable/scrim_side"
         android:clipToPadding="false" android:paddingStart="32dp" android:paddingEnd="12dp" android:paddingTop="27dp" android:paddingBottom="27dp" android:visibility="gone" />
 
     <LinearLayout android:id="@+id/schedule" android:layout_width="480dp" android:layout_height="match_parent" android:layout_gravity="end" android:background="#F012201C" android:orientation="vertical"

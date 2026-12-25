@@ -72,4 +72,4 @@ tasks.withType<Test>().configureEach {
     testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL; events("passed", "failed") }
 }
 
-tasks.withType<Test>().configureEach { maxParallelForks = 2 }
+tasks.withType<Test>().configureEach { maxParallelForks = 3 }
