@@ -37,11 +37,11 @@ class PlaybackTest {
 
     @Before fun noCode() { Access.url = "" }
 
-    private fun open(url: String, check: (PlayerActivity, (String, () -> Boolean) -> Unit) -> Unit) {
-        val c = Channel("t", "Test", url)
-        ActivityScenario.launch<PlayerActivity>(
-            Intent(ctx, PlayerActivity::class.java).putExtra(PlayerActivity.PREVIEW, c.toJson().toString())
-        ).onActivity { a ->
+    private fun open(url: String, check: (PlayerActivity, (String, () -> Boolean) -> Unit) -> Unit) =
+        open(Intent(ctx, PlayerActivity::class.java).putExtra(PlayerActivity.PREVIEW, Channel("t", "Test", url).toJson().toString()), check)
+
+    private fun open(intent: Intent, check: (PlayerActivity, (String, () -> Boolean) -> Unit) -> Unit) {
+        ActivityScenario.launch<PlayerActivity>(intent).onActivity { a ->
             check(a) { what, ok ->
                 val end = System.currentTimeMillis() + 15_000
                 while (!ok()) {
@@ -140,6 +140,29 @@ class PlaybackTest {
             assertEquals("OK while behind opens the controls", View.VISIBLE, a.findViewById<View>(R.id.controls).visibility)
             a.findViewById<View>(R.id.toLive).performClick()
             waitFor("live again") { p().isPlaying && a.text(R.id.shiftNow) == "שידור חי" }
+        }
+    }
+
+    /** Choosing the channel that is on, on a screen over the picture, must not interrupt it. */
+    @Test fun keepsPlayingUnderOtherScreens() {
+        val stream = System.getenv("BAMBI_TEST_STREAM"); assumeTrue(stream != null)
+        Store(ctx).let { it.channels = it.channels.take(3).mapIndexed { n, c -> if (n == 0) c.copy(url = stream!!) else c } }
+        open(Intent(ctx, PlayerActivity::class.java).putExtra(PlayerActivity.ID, Store(ctx).channels.first().id)) { a, waitFor ->
+            val p = { a.findViewById<PlayerView>(R.id.video).player }
+            waitFor("plays") { p()?.isPlaying == true }
+            val before = p()
+            val id = Store(a).channels.first { a.isWatching(it) }.id
+            a.onBackPressedDispatcher.onBackPressed()
+            assertFalse("back leaves the channel on", a.isFinishing)
+            val i = org.robolectric.Shadows.shadowOf(a).nextStartedActivity
+            assertEquals(".HomeOver", i.component!!.shortClassName)
+            androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().callActivityOnPause(a)
+            waitFor("still plays while another screen is on top") { p()?.isPlaying == true }
+            fun choose(id: String) = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(a, android.content.Intent(a, PlayerActivity::class.java).putExtra(PlayerActivity.ID, id))
+            choose(id)
+            assertSame("the same channel goes on without a break", before, p())
+            choose(Store(a).channels.first { it.id != id }.id)
+            assertNotSame("another one replaces it", before, p()); assertFalse(a.isWatching(Store(a).channels.first { it.id == id }))
         }
     }
 

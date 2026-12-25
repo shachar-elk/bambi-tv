@@ -3,6 +3,7 @@ package tv.bambi.app
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.TextView
@@ -20,7 +21,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.IOException
 
-class AddActivity : Screen() {
+open class AddActivity : Screen() {
     private lateinit var store: Store
     private lateinit var channelsView: RecyclerView
     private lateinit var message: TextView
@@ -38,11 +39,24 @@ class AddActivity : Screen() {
         v.isSelected = c == country
     }) { search.text.clear(); open(it, moveFocus = true) }
 
-    private val categories = ListAdapter<String>(R.layout.text_row, { it }, { v, c ->
-        v.layoutParams.width = RecyclerView.LayoutParams.WRAP_CONTENT
-        (v as TextView).text = if (c == ALL) tr("הכול", "All") else Hebrew.category(c)
-        v.isSelected = c == (category ?: ALL)
-    }) { pickCategory(it) }
+    private lateinit var categories: FlowLayout
+    private var topics = emptyList<String>()
+
+    /** All of them at once, on as many lines as it takes. */
+    private fun showCategories(list: List<String>) {
+        topics = list
+        categories.removeAllViews()
+        for (c in list) {
+            val v = layoutInflater.inflate(R.layout.text_row, categories, false) as TextView
+            v.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, (38 * resources.displayMetrics.density).toInt())
+            v.text = if (c == ALL) tr("הכול", "All") else Hebrew.category(c)
+            v.setOnClickListener { pickCategory(c) }
+            categories.addView(v)
+        }
+        markCategory()
+    }
+
+    private fun markCategory() = topics.forEachIndexed { i, c -> categories.getChildAt(i).isSelected = c == (category ?: ALL) }
 
     private val channels = ListAdapter<Channel>(R.layout.row, { it.id }, ::bindRow, onLongClick = ::preview, onClick = ::toggle)
 
@@ -59,9 +73,7 @@ class AddActivity : Screen() {
         findViewById<RecyclerView>(R.id.countries).apply {
             layoutManager = LinearLayoutManager(context); itemAnimator = null; adapter = countries
         }
-        findViewById<RecyclerView>(R.id.categories).apply {
-            layoutManager = LinearLayoutManager(context, RecyclerView.HORIZONTAL, false); itemAnimator = null; adapter = categories
-        }
+        categories = findViewById(R.id.categories)
 
         for (id in listOf(R.id.countries, R.id.channels)) findViewById<ColumnView>(id).leaveUpwards = true
 
@@ -83,7 +95,12 @@ class AddActivity : Screen() {
         country = c
         previous?.let(countries::refresh)
         countries.refresh(c)
-        load(tr("אין כרגע ערוצים זמינים ב${c.name}", "No channels available in ${c.name} right now"), moveFocus) { Repo.country(applicationContext, c.code) }
+        load(tr("אין כרגע ערוצים זמינים ב${c.name}", "No channels available in ${c.name} right now"), moveFocus) {
+            val list = Repo.country(applicationContext, c.code)
+            // As on the home screen: 11, 12, 13… and then topic by topic, not by the English alphabet
+            if (c.code != "il") list
+            else list.sortedWith(compareBy({ x -> Hebrew.live.indexOf(x.baseId).let { if (it < 0) Int.MAX_VALUE else it } }, { Section.of(it).ordinal }))
+        }
     }
 
     private fun onSearch(q: String) {
@@ -110,12 +127,12 @@ class AddActivity : Screen() {
                 throw e
             } catch (e: IOException) {
                 message.text = tr("לא הצלחנו לטעון את הערוצים.\nכדאי לבדוק את החיבור לאינטרנט ולנסות שוב.", "Could not load the channels.\nCheck the internet connection and try again.")
-                categories.items = emptyList()
+                showCategories(emptyList())
                 return@launch
             }
             val counts = loaded.flatMap { it.groups }.groupingBy { it }.eachCount()
             category = null
-            categories.items = if (counts.isEmpty()) emptyList() else listOf(ALL) + counts.entries.sortedByDescending { it.value }.map { it.key }
+            showCategories(if (counts.isEmpty()) emptyList() else listOf(ALL) + counts.entries.sortedByDescending { it.value }.map { it.key })
             showLoaded(emptyText)
             if (moveFocus && loaded.isNotEmpty()) channelsView.focusItem(0)
         }
@@ -128,10 +145,8 @@ class AddActivity : Screen() {
     }
 
     private fun pickCategory(c: String) {
-        val previous = category ?: ALL
         category = c.takeIf { it != ALL }
-        categories.refresh(previous)
-        categories.refresh(c)
+        markCategory()
         showLoaded()
     }
 

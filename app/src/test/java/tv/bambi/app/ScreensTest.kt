@@ -371,6 +371,55 @@ class ScreensTest {
         }
     }
 
+    @Test fun screensOverThePicture() {
+        val app = shadowOf(ctx)
+        for (c in listOf(HomeOver::class, GuideOver::class, SearchOver::class, AddOver::class)) {
+            val info = ctx.packageManager.getActivityInfo(android.content.ComponentName(ctx, c.java), 0)
+            val a = ctx.resources.newTheme().apply { applyStyle(info.theme, true) }.obtainStyledAttributes(intArrayOf(android.R.attr.windowIsTranslucent))
+            assertTrue("${c.simpleName} keeps the player below on", a.getBoolean(0, false)); a.recycle()
+            assertEquals("Android 8.0 crashes otherwise", android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, info.screenOrientation)
+        }
+        fun toPlayer(i: android.content.Intent?, id: String) {
+            assertEquals(".PlayerActivity", i!!.component!!.shortClassName); assertEquals(id, i.getStringExtra(PlayerActivity.ID))
+            val f = android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP
+            assertEquals("reaches the player that is already open", f, i.flags and f)
+        }
+        Store(ctx).lastId = "Channel13.il@SD"
+        // Back while watching, then the marked channel, another one, and back again
+        ActivityScenario.launch<HomeOver>(android.content.Intent(ctx, HomeOver::class.java).putExtra(HomeActivity.MENU, Menu.LIVE.key).putExtra(HomeActivity.LEAVING, true)).onActivity { a ->
+            val grid = a.findViewById<RecyclerView>(R.id.grid)
+            waitFor("the playing channel is marked") { grid.focusedChild?.findViewById<TextView>(R.id.name)?.text?.contains("13") == true }
+            shot(a.window.decorView, "home_over")
+            grid.focusedChild.performClick(); toPlayer(app.nextStartedActivity, "Channel13.il@SD")
+            a.findViewById<View>(R.id.guide).performClick()
+            assertEquals(".GuideOver", app.nextStartedActivity.component!!.shortClassName); assertTrue("one screen over the picture at a time", a.isFinishing)
+        }
+        ActivityScenario.launch<HomeOver>(android.content.Intent(ctx, HomeOver::class.java).putExtra(HomeActivity.MENU, Menu.of(Section.KIDS).key).putExtra(HomeActivity.LEAVING, true)).onActivity { a ->
+            a.onBackPressedDispatcher.onBackPressed(); assertFalse("first to the live channels", a.isFinishing)
+            assertEquals("שידורים חיים", a.findViewById<TextView>(R.id.title).text)
+            a.onBackPressedDispatcher.onBackPressed(); assertTrue(a.isFinishing)
+        }
+        ActivityScenario.launch<HomeOver>(android.content.Intent(ctx, HomeOver::class.java).putExtra(HomeActivity.MENU, Menu.FAVOURITES.key)).onActivity { a ->
+            a.onBackPressedDispatcher.onBackPressed(); assertTrue("from the menu, back leads to the picture", a.isFinishing)
+        }
+        ActivityScenario.launch<GuideOver>(android.content.Intent(ctx, GuideOver::class.java).putExtra(PlayerActivity.ID, "Channel13.il@SD")).onActivity { a ->
+            val list = a.findViewById<RecyclerView>(R.id.channels); waitFor("guide") { list.focusedChild != null && a.findViewById<RecyclerView>(R.id.programmes).childCount > 0 }
+            shot(a.window.decorView, "guide_over"); list.focusedChild.performClick(); toPlayer(app.nextStartedActivity, "Channel13.il@SD")
+        }
+        ActivityScenario.launch(SearchOver::class.java).onActivity { a -> shadowOf(Looper.getMainLooper()).idle(); shot(a.window.decorView, "search_over") }
+        ActivityScenario.launch(AddOver::class.java).onActivity { a ->
+            val list = a.findViewById<RecyclerView>(R.id.channels); waitFor("channels") { list.childCount > 2 }
+            shot(a.window.decorView, "add_over")
+            assertEquals(listOf("כאן 11", "קשת 12", "רשת 13"), (0..2).map { list.getChildAt(it).findViewById<TextView>(R.id.name).text.toString().removePrefix("\u200F") })
+            val topics = a.findViewById<android.view.ViewGroup>(R.id.categories)
+            assertEquals("הכול", (topics.getChildAt(0) as TextView).text)
+            for (i in 0 until topics.childCount) topics.getChildAt(i).let { v -> assertTrue("$i is whole", v.left >= 0 && v.right <= topics.width && v.bottom <= topics.height && (v as TextView).layout.getEllipsisCount(0) == 0) }
+            val movies = (0 until topics.childCount).map { topics.getChildAt(it) as TextView }.first { it.text == "סרטים" }
+            movies.performClick(); assertTrue(movies.isSelected); assertFalse(topics.getChildAt(0).isSelected)
+            movies.requestFocus(); press(a, View.FOCUS_DOWN); repeat(3) { if (list.focusedChild == null) press(a, View.FOCUS_DOWN) }; assertNotNull("down reaches the channels", list.focusedChild)
+        }
+    }
+
     @Test fun iconsOverThePicture() {
         ActivityScenario.launch<PlayerActivity>(
             android.content.Intent(ctx, PlayerActivity::class.java).putExtra(PlayerActivity.ID, "Channel13.il@SD")
@@ -425,10 +474,10 @@ class ScreensTest {
             key(KeyEvent.KEYCODE_DPAD_UP); key(KeyEvent.KEYCODE_CHANNEL_UP); assertFalse(open()); assertEquals("Keshet12.il@SD", Store(ctx).lastId)
 
             fun choose(id: Int) { key(KeyEvent.KEYCODE_DPAD_UP); a.findViewById<View>(id).performClick(); assertFalse(open()) }
-            choose(R.id.search); assertEquals(".SearchActivity", started().component!!.shortClassName)
-            choose(R.id.add); assertEquals(".AddActivity", started().component!!.shortClassName)
-            choose(R.id.guide); started().let { assertEquals(".GuideActivity", it.component!!.shortClassName); assertEquals("Keshet12.il@SD", it.getStringExtra(PlayerActivity.ID)) }
-            choose(R.id.favourites); started().let { assertEquals(".HomeActivity", it.component!!.shortClassName); assertEquals(Menu.FAVOURITES.key, it.getStringExtra(HomeActivity.MENU)) }
+            choose(R.id.search); assertEquals(".SearchOver", started().component!!.shortClassName)
+            choose(R.id.add); assertEquals(".AddOver", started().component!!.shortClassName)
+            choose(R.id.guide); started().let { assertEquals(".GuideOver", it.component!!.shortClassName); assertEquals("Keshet12.il@SD", it.getStringExtra(PlayerActivity.ID)) }
+            choose(R.id.favourites); started().let { assertEquals(".HomeOver", it.component!!.shortClassName); assertEquals(Menu.FAVOURITES.key, it.getStringExtra(HomeActivity.MENU)) }
             choose(R.id.settings); assertEquals("הגדרות", org.robolectric.shadows.ShadowDialog.getLatestDialog().findViewById<TextView>(R.id.title).text)
             assertNull("settings open over the picture", started())
             menuItem("במועדפים"); assertTrue(Store(ctx).startOnFavourites)

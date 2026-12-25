@@ -12,13 +12,25 @@
     <color name="cream_dim">#B5C2BA</color>
     <color name="bark">#2A1709</color>
 
+    <!-- Behind channels, rows and buttons; the picture shows through them on the screens over it -->
+    <attr name="tile" format="color" />
+    <attr name="tileLight" format="color" />
+
     <style name="Bambi" parent="Theme.AppCompat.NoActionBar">
         <item name="android:windowBackground">@color/night</item>
         <item name="colorAccent">@color/fawn</item>
         <item name="android:windowFullscreen">true</item>
+        <item name="tile">@color/moss</item>
+        <item name="tileLight">@color/moss_light</item>
         <item name="android:textViewStyle">@style/Text</item>
         <item name="android:fontFamily">@font/heebo</item>
         <item name="fontFamily">@font/heebo</item>
+    </style>
+    <style name="Bambi.Over">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">#A612201C</item>
+        <item name="tile">#B31D302A</item>
+        <item name="tileLight">#B32C463D</item>
     </style>
     <style name="Text" parent="Widget.AppCompat.TextView">
         <item name="android:textColor">@color/cream</item>
@@ -41,6 +53,8 @@
         <item name="android:clickable">true</item>
     </style>
     <style name="BambiDialog" parent="Theme.AppCompat.Dialog">
+        <item name="tile">@color/moss</item>
+        <item name="tileLight">@color/moss_light</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowNoTitle">true</item>
         <item name="windowNoTitle">true</item>

@@ -61,5 +61,23 @@
             android:name=".PlayerActivity"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|smallestScreenSize|screenLayout"
             android:screenOrientation="sensorLandscape" />
+        <!-- Over the picture. No screenOrientation: Android 8.0 refuses it on see-through screens -->
+        <activity
+            android:name=".HomeOver"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize"
+            android:theme="@style/Bambi.Over" />
+        <activity
+            android:name=".GuideOver"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize"
+            android:theme="@style/Bambi.Over" />
+        <activity
+            android:name=".SearchOver"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize"
+            android:theme="@style/Bambi.Over" />
+        <activity
+            android:name=".AddOver"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize"
+            android:theme="@style/Bambi.Over"
+            android:windowSoftInputMode="stateHidden|adjustNothing" />
     </application>
 </manifest>

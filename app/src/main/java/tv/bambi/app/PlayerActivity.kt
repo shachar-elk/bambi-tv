@@ -16,6 +16,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDialog
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -145,10 +146,10 @@ class PlayerActivity : Screen() {
 
         topMenu = findViewById(R.id.top)
         fun choose(id: Int, action: () -> Unit) = findViewById<View>(id).setOnClickListener { closeTop(); action() }
-        choose(R.id.search) { startActivity(Intent(this, SearchActivity::class.java)) }
-        choose(R.id.favourites) { goHome(Menu.FAVOURITES) }
-        choose(R.id.guide) { startActivity(Intent(this, GuideActivity::class.java).putExtra(ID, current.id)) }
-        choose(R.id.add) { startActivity(Intent(this, AddActivity::class.java)) }
+        choose(R.id.search) { startActivity(Intent(this, SearchOver::class.java)) }
+        choose(R.id.favourites) { startActivity(Intent(this, HomeOver::class.java).putExtra(HomeActivity.MENU, Menu.FAVOURITES.key)) }
+        choose(R.id.guide) { startActivity(Intent(this, GuideOver::class.java).putExtra(ID, current.id)) }
+        choose(R.id.add) { startActivity(Intent(this, AddOver::class.java)) }
         choose(R.id.settings) { settings { goHome(Menu.LIVE) } }
 
         val preview = intent.getStringExtra(PREVIEW)
@@ -162,7 +163,10 @@ class PlayerActivity : Screen() {
         onBackPressedDispatcher.addCallback(this) { when {
                 list.isVisible || icons.isVisible || schedule.isVisible || topMenu.isVisible -> closePanels()
                 controls.isVisible -> closeBanner()
-                else -> finish()
+                intent.hasExtra(PREVIEW) -> finish()
+                // The channel goes on playing behind the home screen until another one is chosen
+                else -> startActivity(Intent(this@PlayerActivity, HomeOver::class.java).putExtra(HomeActivity.LEAVING, true)
+                    .putExtra(HomeActivity.MENU, (if (menu === favourites) Menu.FAVOURITES else current.menu).key))
             }
         }
     }
@@ -170,6 +174,34 @@ class PlayerActivity : Screen() {
     override fun onSaveInstanceState(out: Bundle) {
         super.onSaveInstanceState(out)
         if (::current.isInitialized) out.putString(ID, current.id)
+    }
+
+    /** A channel was chosen on a screen over the picture. */
+    override fun onNewIntent(i: Intent) {
+        super.onNewIntent(i)
+        setIntent(i)
+        reload()
+        val c = channels.firstOrNull { it.id == i.getStringExtra(ID) } ?: current
+        when {
+            !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) -> current = c // onStart plays it
+            asleep -> { current = c; wake() }
+            c.id != current.id -> tune(c)
+            else -> showBanner()
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        reload()
+        if (!asleep) someoneIsWatching()
+    }
+
+    /** The lists may have been changed on a screen over the picture. */
+    private fun reload() {
+        if (intent.hasExtra(PREVIEW)) return
+        channels = store.channels.ifEmpty { channels }
+        favourites = if (intent.getBooleanExtra(FAVOURITES, false)) store.favourites else emptyList()
+        channels.firstOrNull { it.id == current.id }?.let { current = it }
     }
 
     override fun onStart() {

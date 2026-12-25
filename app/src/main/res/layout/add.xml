@@ -11,7 +11,7 @@
     <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="14dp" android:baselineAligned="false">
         <tv.bambi.app.ColumnView android:id="@+id/countries" android:layout_width="210dp" android:layout_height="match_parent" android:clipToPadding="false" android:paddingBottom="24dp" />
         <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginStart="20dp" android:orientation="vertical">
-            <androidx.recyclerview.widget.RecyclerView android:id="@+id/categories" android:layout_width="match_parent" android:layout_height="44dp" />
+            <tv.bambi.app.FlowLayout android:id="@+id/categories" android:layout_width="match_parent" android:layout_height="wrap_content" />
             <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="8dp">
                 <tv.bambi.app.ColumnView android:id="@+id/channels" android:layout_width="match_parent" android:layout_height="match_parent" android:clipToPadding="false" android:paddingBottom="8dp" />
                 <TextView android:id="@+id/message" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:textSize="20sp" android:textColor="@color/cream_dim" android:lineSpacingMultiplier="1.3" />

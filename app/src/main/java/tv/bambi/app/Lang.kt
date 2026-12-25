@@ -34,8 +34,11 @@ abstract class Screen : AppCompatActivity() {
     override fun attachBaseContext(base: Context) =
         super.attachBaseContext(base.createConfigurationContext(Configuration().apply { setLocale(Lang.locale) }))
 
-    override fun onStart() {
-        super.onStart()
+    /** Whether this screen is shown over a channel that goes on playing. */
+    open val over = false
+
+    override fun onResume() {
+        super.onResume()
         if (shownInEnglish != Lang.english) recreate()
     }
 }

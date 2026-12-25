@@ -44,7 +44,7 @@ object Search {
 }
 
 /** Searches the viewer's channels and their programmes. Has its own keyboard: many TVs come without a Hebrew one. */
-class SearchActivity : Screen() {
+open class SearchActivity : Screen() {
     private lateinit var all: List<Channel>
     private lateinit var message: TextView
     private var query = ""
@@ -130,8 +130,7 @@ class SearchActivity : Screen() {
         else Reminders.offer(this, h.channel, p, watch = { watch(h.channel) }) { results.refresh(h) }
     }
 
-    private fun watch(c: Channel) = startActivity(Intent(this, PlayerActivity::class.java).putExtra(PlayerActivity.ID, c.id)
-            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)) // replaces the channel this was opened over, if any
+    private fun watch(c: Channel) = watch(c.id)
 
     /** A real keyboard, or a phone used as a remote, types straight into the search. */
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {

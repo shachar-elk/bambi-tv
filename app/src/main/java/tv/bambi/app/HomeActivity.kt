@@ -21,7 +21,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.IOException
 
-class HomeActivity : Screen() {
+open class HomeActivity : Screen() {
     private lateinit var store: Store
     private lateinit var grid: RecyclerView
     private lateinit var topics: RecyclerView
@@ -73,17 +73,19 @@ class HomeActivity : Screen() {
         topics.layoutManager = LinearLayoutManager(this, RecyclerView.HORIZONTAL, false)
         topics.itemAnimator = null
         topics.adapter = topicsAdapter
-        findViewById<View>(R.id.search).setOnClickListener { startActivity(Intent(this, SearchActivity::class.java)) }
+        findViewById<View>(R.id.search).setOnClickListener { go(SearchActivity::class.java, SearchOver::class.java) }
         findViewById<View>(R.id.favourites).setOnClickListener { open(Menu.FAVOURITES) }
-        findViewById<View>(R.id.guide).setOnClickListener { startActivity(Intent(this, GuideActivity::class.java)) }
-        findViewById<View>(R.id.add).setOnClickListener { startActivity(Intent(this, AddActivity::class.java)) }
+        findViewById<View>(R.id.guide).setOnClickListener { go(GuideActivity::class.java, GuideOver::class.java) }
+        findViewById<View>(R.id.add).setOnClickListener { go(AddActivity::class.java, AddOver::class.java) }
         findViewById<View>(R.id.settings).setOnClickListener { settings { open(Menu.LIVE) } }
 
         (state?.getString("menu") ?: intent.getStringExtra(MENU))?.let { menu = Menu(it) }
-        if (state == null && store.startOnFavourites && store.favourites.isNotEmpty()) menu = Menu.FAVOURITES
+        if (state == null && !intent.hasExtra(MENU) && store.startOnFavourites && store.favourites.isNotEmpty()) menu = Menu.FAVOURITES
         onBackPressedDispatcher.addCallback(this) {
             val from = menu
-            if (from == Menu.LIVE) finish() else {
+            // Opened from the menu over the picture: back to the picture
+            if (over && !intent.getBooleanExtra(LEAVING, false) && (from == Menu.LIVE || from.key == intent.getStringExtra(MENU))) finish()
+            else if (from == Menu.LIVE) { if (over) finishAffinity() else finish() } else {
                 menu = Menu.LIVE
                 topic = null
                 show(focusId = null, closed = from) // back where the remote was
@@ -195,7 +197,7 @@ class HomeActivity : Screen() {
         val groups = whole.flatMap { it.groups }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
         topics.isVisible = menu.isCountry && whole.size > 10 && groups.size > 1
         if (topic !in groups || !topics.isVisible) topic = null
-        (listOf(ALL) + groups).let { if (topics.isVisible && it != topicsAdapter.items) topicsAdapter.items = it }
+        (listOf(ALL) + groups).let { if (topics.isVisible && it != topicsAdapter.items) { topicsAdapter.items = it; topics.scrollToPosition(0) } }
         val list = shownChannels()
         adapter.items = list
         guide?.cancel()
@@ -209,6 +211,7 @@ class HomeActivity : Screen() {
             list.isEmpty() && menu == Menu.FAVOURITES -> tr("אין עדיין מועדפים. מוסיפים בלחיצה ארוכה על ערוץ.", "No favorites yet. Hold OK on a channel to add it.")
             list.isEmpty() -> tr("אין כאן ערוצים עדיין. אפשר להוסיף ב״הוספת ערוצים״.", "No channels here yet. Add some in “Add channels”.")
             menu == Menu.FAVOURITES -> tr("חזרה: למסך הראשי  ·  לחיצה ארוכה על ערוץ: שינוי מקום או הוצאה מהמועדפים", "Back: home  ·  Hold OK on a channel: move or remove from favorites")
+            live && over -> tr("אישור על הערוץ המסומן: חזרה לצפייה  ·  חזרה: יציאה", "OK on the marked channel: keep watching  ·  Back: exit")
             live -> tr("לחיצה ארוכה על ערוץ: מועדפים, שינוי מקום או הסרה", "Hold OK on a channel: favorite, move or remove")
             else -> tr("חזרה: למסך הראשי  ·  לחיצה ארוכה על ערוץ: מועדפים, שינוי מקום או הסרה", "Back: home  ·  Hold OK on a channel: favorite, move or remove")
         }
@@ -238,8 +241,7 @@ class HomeActivity : Screen() {
         }
     }
 
-    private fun watch(id: String) =
-        startActivity(Intent(this, PlayerActivity::class.java).putExtra(PlayerActivity.ID, id).putExtra(PlayerActivity.FAVOURITES, menu == Menu.FAVOURITES))
+    private fun watch(id: String) = watch(id, favourites = menu == Menu.FAVOURITES)
 
     private fun channelMenu(c: Channel) {
         val inFavourites = menu == Menu.FAVOURITES
@@ -249,7 +251,7 @@ class HomeActivity : Screen() {
         fun move(to: Int) { if (inFavourites) store.moveFavourite(c.id, to) else store.move(c.id, to); show(c.id) }
         val items = mutableListOf(Item(tr("צפייה", "Watch")) { watch(c.id) })
         if (Guide.covers(c)) items += Item(tr("לוח השידורים להיום", "Today's TV guide")) {
-            startActivity(Intent(this, GuideActivity::class.java).putExtra(PlayerActivity.ID, c.id))
+            go(GuideActivity::class.java, GuideOver::class.java) { putExtra(PlayerActivity.ID, c.id) }
         }
         items += Item(if (store.isFavourite(c.id)) tr("להוציא מהמועדפים", "Remove from favorites") else tr("להוסיף למועדפים", "Add to favorites")) {
             store.toggleFavourite(c.id)
@@ -286,6 +288,8 @@ class HomeActivity : Screen() {
         var skipOpening = false
         /** Which menu to open, by its key. */
         const val MENU = "menu"
+        /** Back was pressed while watching, so another one at the live channels leaves the app. */
+        const val LEAVING = "leaving"
         private const val ALL = "*"
         private const val COLUMNS = 5
     }

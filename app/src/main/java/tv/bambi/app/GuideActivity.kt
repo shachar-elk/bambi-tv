@@ -16,7 +16,7 @@ import kotlinx.coroutines.launch
 import java.util.Calendar
 
 /** What is on today and tomorrow, channel by channel. */
-class GuideActivity : Screen() {
+open class GuideActivity : Screen() {
     private lateinit var programmesView: RecyclerView
     private lateinit var message: TextView
     private var shown: Channel? = null
@@ -101,9 +101,7 @@ class GuideActivity : Screen() {
         else Reminders.offer(this, c, p, watch = { watch(c) }) { programmes.refresh(p) }
     }
 
-    private fun watch(c: Channel) =
-        startActivity(Intent(this, PlayerActivity::class.java).putExtra(PlayerActivity.ID, c.id)
-            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)) // replaces the channel this was opened over, if any
+    private fun watch(c: Channel) = watch(c.id)
 }
 
 /** The broadcast day, which ends at 5 in the morning, and the one after it. */
