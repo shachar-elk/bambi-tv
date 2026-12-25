@@ -100,6 +100,17 @@ class ScreensTest {
         assertEquals(0, s.channels.size)
     }
 
+    /** A topic or country on the home page, when it is on the screen. */
+    private fun tile(grid: RecyclerView, name: String): View? = (0 until grid.childCount).map(grid::getChildAt)
+        .firstOrNull { it.findViewById<View>(R.id.count) != null && it.findViewById<TextView>(R.id.name).text.toString() == name }
+
+    private fun focusedName(grid: RecyclerView) = grid.focusedChild?.findViewById<TextView>(R.id.name)?.text?.toString()
+
+    private fun menuItem(text: String) {
+        val rows = org.robolectric.shadows.ShadowDialog.getLatestDialog().findViewById<android.view.ViewGroup>(R.id.menu)
+        (0 until rows.childCount).map { rows.getChildAt(it) as TextView }.first { text in it.text }.performClick()
+    }
+
     @Test fun home() {
         ActivityScenario.launch(HomeActivity::class.java).onActivity { a ->
             val grid = a.findViewById<RecyclerView>(R.id.grid)
@@ -114,12 +125,11 @@ class ScreensTest {
             waitFor("menu") { org.robolectric.shadows.ShadowDialog.getLatestDialog()?.isShowing == true }
             shot(org.robolectric.shadows.ShadowDialog.getLatestDialog().findViewById(R.id.menu), "menu")
             org.robolectric.shadows.ShadowDialog.getLatestDialog().dismiss()
-            val kids = a.findViewById<android.view.ViewGroup>(R.id.menus).getChildAt(1)
-            kids.performClick()
+            tile(grid, "ילדים")!!.performClick()
             waitFor("kids menu") { grid.focusedChild != null && a.findViewById<TextView>(R.id.title).text == "ילדים" }
             shot(a.window.decorView, "kids")
             a.onBackPressedDispatcher.onBackPressed()
-            waitFor("back to menu tile") { kids.isFocused }
+            waitFor("back to menu tile") { tile(grid, "ילדים")?.isFocused == true }
             shot(a.window.decorView, "home_menus")
         }
     }
@@ -131,26 +141,22 @@ class ScreensTest {
         for (c in listOf("us", "uk", "de", "gr", "ae")) s.add(Channel("Q.$c@SD", "Q", "http://$c"))
         ActivityScenario.launch(HomeActivity::class.java).onActivity { a ->
             val grid = a.findViewById<RecyclerView>(R.id.grid)
-            val countries = a.findViewById<RecyclerView>(R.id.countries)
             val title = { a.findViewById<TextView>(R.id.title).text.toString() }
-            fun menuItem(text: String) {
-                val d = org.robolectric.shadows.ShadowDialog.getLatestDialog()
-                val rows = d.findViewById<android.view.ViewGroup>(R.id.menu)
-                (0 until rows.childCount).map { rows.getChildAt(it) as TextView }.first { text in it.text }.performClick()
-            }
-            waitFor("home") { grid.focusedChild != null && countries.childCount > 1 }
+            waitFor("home") { grid.focusedChild != null && tile(grid, "ילדים") != null }
             waitFor("guide on card") { grid.getChildAt(0).findViewById<TextView>(R.id.now).text == "חדשות הערב" }
             shot(a.window.decorView, "home_countries")
-            assertTrue("both rows of live channels fit", grid.getChildAt(9).bottom <= grid.height)
-            assertEquals("צרפת", countries.getChildAt(0).findViewById<TextView>(R.id.name).text)
-            // The remote reaches the countries and goes along them
+            assertEquals("adding countries does not shrink the channels", (140 * a.resources.displayMetrics.density).toInt(), grid.getChildAt(0).height)
+            // Down goes channels, channels, topics, countries, more countries; never sideways off the screen
             repeat(3) { press(a, View.FOCUS_DOWN) }
-            assertNotNull("down reaches the countries", countries.focusedChild)
-            repeat(8) { press(a, View.FOCUS_LEFT) }
-            assertEquals(6, countries.getChildAdapterPosition(countries.focusedChild))
-            repeat(8) { press(a, View.FOCUS_RIGHT) }
-
-            countries.findViewHolderForAdapterPosition(0)!!.itemView.performClick()
+            assertEquals("צרפת", focusedName(grid))
+            press(a, View.FOCUS_DOWN)
+            assertNotNull("second row of countries", focusedName(grid))
+            assertNotEquals("צרפת", focusedName(grid))
+            shot(a.window.decorView, "home_scrolled")
+            repeat(4) { press(a, View.FOCUS_UP) }
+            assertEquals("back on the first channel", 0, grid.getChildAdapterPosition(grid.focusedChild))
+            repeat(3) { press(a, View.FOCUS_DOWN) }
+            grid.focusedChild.performClick()
             waitFor("france") { title() == "צרפת" && grid.focusedChild != null }
             assertEquals(12, grid.adapter!!.itemCount)
             val topics = a.findViewById<RecyclerView>(R.id.topics)
@@ -161,9 +167,11 @@ class ScreensTest {
             grid.getChildAt(0).performLongClick(); menuItem("להוסיף למועדפים")
             waitFor("star") { "★" in grid.getChildAt(0).findViewById<TextView>(R.id.number).text }
             a.onBackPressedDispatcher.onBackPressed()
-            waitFor("back on the country") { countries.focusedChild != null && title() == "שידורים חיים" }
+            waitFor("back on the country") { focusedName(grid) == "צרפת" && title() == "שידורים חיים" }
+            grid.scrollToPosition(0)
+            waitFor("top") { grid.findViewHolderForAdapterPosition(1) != null }
 
-            grid.getChildAt(1).performLongClick()
+            grid.findViewHolderForAdapterPosition(1)!!.itemView.performLongClick()
             waitFor("menu laid out") { org.robolectric.shadows.ShadowDialog.getLatestDialog().findViewById<View>(R.id.menu).height > 0 }
             shot(org.robolectric.shadows.ShadowDialog.getLatestDialog().findViewById(R.id.menu), "menu_long")
             menuItem("להוסיף למועדפים")
@@ -177,10 +185,56 @@ class ScreensTest {
 
             // Removing a country's last channel removes its tile
             Store(ctx).channels.filter { it.menu.isCountry }.drop(1).forEach { Store(ctx).remove(it.id) }
-            countries.findViewHolderForAdapterPosition(0)!!.itemView.performClick()
+            grid.scrollToPosition(grid.adapter!!.itemCount - 1)
+            waitFor("country tile") { tile(grid, "צרפת") != null }
+            tile(grid, "צרפת")!!.performClick()
             waitFor("one left") { title() == "צרפת" && grid.childCount == 1 }
             grid.getChildAt(0).performLongClick(); menuItem("להסיר מהרשימה")
-            waitFor("home again") { title() == "שידורים חיים" && countries.visibility == View.GONE && grid.focusedChild != null }
+            waitFor("home again") { title() == "שידורים חיים" && (0 until grid.adapter!!.itemCount).count() == Menu.LIVE.channels(Store(ctx)).size + 6 && grid.focusedChild != null }
+        }
+    }
+
+    @Test fun searchesChannelsAndProgrammes() {
+        ActivityScenario.launch(SearchActivity::class.java).onActivity { a ->
+            val keys = a.findViewById<RecyclerView>(R.id.keys)
+            val results = a.findViewById<RecyclerView>(R.id.results)
+            fun type(k: String) = (0 until keys.childCount).map { keys.getChildAt(it) as TextView }.first { it.text.toString() == k }.performClick()
+            fun text(row: View, id: Int) = row.findViewById<TextView>(id).text.toString().removePrefix("\u200F")
+            waitFor("keyboard") { keys.focusedChild != null && Guide.known(Store(ctx).channels.first()).isNotEmpty() }
+            "קשת".forEach { type(it.toString()) }
+            waitFor("channel") { results.childCount > 0 && text(results.getChildAt(0), R.id.name) == "קשת 12" }
+            repeat(3) { type("מחיקה") }
+            "נהדרת".forEach { type(it.toString()) }
+            waitFor("programmes") { results.childCount > 2 && "נהדרת" in text(results.getChildAt(2), R.id.name) }
+            shot(a.window.decorView, "search_all")
+            press(a, View.FOCUS_LEFT); repeat(8) { if (results.focusedChild == null) press(a, View.FOCUS_LEFT) }
+            assertNotNull("the remote reaches the results", results.focusedChild)
+            val i = (0 until results.childCount).first { "·" in text(results.getChildAt(it), R.id.sub) && "עד " !in text(results.getChildAt(it), R.id.sub) }
+            results.getChildAt(i).performClick()
+            menuItem("להזכיר לי")
+            waitFor("marked") { text(results.getChildAt(i), R.id.mark) == "תזכורת" }
+            assertEquals(1, Reminders.all(ctx).size)
+            type("ABC"); waitFor("latin") { (keys.getChildAt(0) as TextView).text == "a" }
+        }
+        assertEquals("שלומ גוניור", Search.fold("שלום ג'וניור"))
+    }
+
+    @Test fun remindsAndSwitchesChannel() {
+        val now = System.currentTimeMillis()
+        val c = Store(ctx).channels.first { it.id == "Keshet12.il@SD" }
+        Reminders.toggle(ctx, c, Programme(now + 3_600_000, now + 7_200_000, "מאוחר יותר", ""))
+        ActivityScenario.launch(HomeActivity::class.java).onActivity { a ->
+            fun dialog() = org.robolectric.shadows.ShadowDialog.getLatestDialog()
+            repeat(5) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(5)) }
+            assertNull("too early", dialog())
+            Reminders.toggle(ctx, c, Programme(now + 150_000, now + 3_600_000, "ארץ נהדרת", ""))
+            waitFor("reminder") { dialog()?.isShowing == true }
+            assertEquals("ארץ נהדרת", dialog().findViewById<TextView>(R.id.title).text)
+            waitFor("laid out") { dialog().findViewById<View>(R.id.menu).height > 0 }
+            shot(dialog().findViewById(R.id.menu), "reminder")
+            assertEquals("shown once", 1, Reminders.all(ctx).size)
+            menuItem("לעבור לערוץ")
+            assertEquals("Keshet12.il@SD", shadowOf(a).nextStartedActivity.getStringExtra(PlayerActivity.ID))
         }
     }
 

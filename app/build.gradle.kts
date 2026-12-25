@@ -17,8 +17,8 @@ android {
         applicationId = "tv.bambi.app"
         minSdk = 21
         targetSdk = 35
-        versionCode = 7
-        versionName = "1.5"
+        versionCode = 8
+        versionName = "1.6"
     }
     signingConfigs {
         create("release") {

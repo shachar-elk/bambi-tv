@@ -3,18 +3,14 @@ package tv.bambi.app
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
-import android.view.ViewGroup
-import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.addCallback
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.view.children
-import androidx.core.view.doOnNextLayout
 import androidx.core.view.isVisible
-import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.ConcatAdapter
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -26,9 +22,7 @@ import java.io.IOException
 class HomeActivity : AppCompatActivity() {
     private lateinit var store: Store
     private lateinit var grid: RecyclerView
-    private lateinit var menus: ViewGroup
     private lateinit var topics: RecyclerView
-    private lateinit var countriesView: RecyclerView
     private var menu = Menu.LIVE
     /** Inside a country with many channels: the one topic to show. */
     private var topic: String? = null
@@ -45,39 +39,44 @@ class HomeActivity : AppCompatActivity() {
         v.isSelected = t == (topic ?: ALL)
     }) { pickTopic(it) }
 
-    private val countries = ListAdapter<Pair<Menu, Int>>(R.layout.country_tile, { it.first }, { v, (m, n) ->
+    // The home screen is one page: live channels, topics, then countries, five in a row and scrolling down
+    private fun tiles() = ListAdapter<Pair<Menu, Int>>(R.layout.menu_tile, { it.first }, { v, (m, n) ->
         v.findViewById<TextView>(R.id.name).text = m.title(this)
         v.findViewById<TextView>(R.id.count).text = count(n)
     }) { open(it.first) }
+    private val sections = tiles()
+    private val countries = tiles()
+    private val gap = ListAdapter<String>(R.layout.gap, { it }, { _, _ -> }) {}
+    private val countriesTitle = ListAdapter<String>(R.layout.section_header, { it }, { v, t -> (v as TextView).text = t }) {}
+    private val page = ConcatAdapter(
+        ConcatAdapter.Config.Builder().setStableIdMode(ConcatAdapter.Config.StableIdMode.ISOLATED_STABLE_IDS).build(),
+        adapter, gap, sections, countriesTitle, countries,
+    )
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         store = Store(this)
         setContentView(R.layout.home)
         grid = findViewById(R.id.grid)
-        grid.layoutManager = GridLayoutManager(this, 5)
-        grid.itemAnimator = null
-        grid.adapter = adapter
-        topics = findViewById(R.id.topics)
-        countriesView = findViewById(R.id.countries)
-        for ((view, a) in listOf(topics to topicsAdapter, countriesView to countries)) {
-            view.layoutManager = LinearLayoutManager(this, RecyclerView.HORIZONTAL, false)
-            view.itemAnimator = null
-            view.adapter = a
+        grid.layoutManager = GridLayoutManager(this, COLUMNS).apply {
+            spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+                override fun getSpanSize(position: Int) = page.getWrappedAdapterAndPosition(position).first.let {
+                    if (it === gap || it === countriesTitle) COLUMNS else 1
+                }
+            }
         }
+        grid.itemAnimator = null
+        grid.adapter = page
+        topics = findViewById(R.id.topics)
+        topics.layoutManager = LinearLayoutManager(this, RecyclerView.HORIZONTAL, false)
+        topics.itemAnimator = null
+        topics.adapter = topicsAdapter
+        findViewById<View>(R.id.search).setOnClickListener { startActivity(Intent(this, SearchActivity::class.java)) }
         findViewById<View>(R.id.favourites).setOnClickListener { open(Menu.FAVOURITES) }
         findViewById<View>(R.id.guide).setOnClickListener { startActivity(Intent(this, GuideActivity::class.java)) }
         findViewById<View>(R.id.add).setOnClickListener { startActivity(Intent(this, AddActivity::class.java)) }
         findViewById<View>(R.id.settings).setOnClickListener { settings() }
 
-        menus = findViewById(R.id.menus)
-        for (s in Section.entries - Section.LIVE) {
-            val tile = layoutInflater.inflate(R.layout.menu_tile, menus, false)
-            tile.tag = Menu.of(s)
-            tile.findViewById<TextView>(R.id.name).text = s.title
-            tile.setOnClickListener { open(Menu.of(s)) }
-            menus.addView(tile)
-        }
         state?.getString("menu")?.let { menu = Menu(it) }
         if (state == null && store.startOnFavourites && store.favourites.isNotEmpty()) menu = Menu.FAVOURITES
         onBackPressedDispatcher.addCallback(this) {
@@ -85,12 +84,7 @@ class HomeActivity : AppCompatActivity() {
             if (from == Menu.LIVE) finish() else {
                 menu = Menu.LIVE
                 topic = null
-                show(focusId = null)
-                // Back where the remote was: on the menu that was just closed
-                val country = countries.items.indexOfFirst { it.first == from }
-                val tile = if (from == Menu.FAVOURITES) findViewById(R.id.favourites) else menus.children.firstOrNull { it.tag == from }
-                if (country >= 0) countriesView.focusItem(country)
-                else tile?.let { grid.doOnNextLayout { _ -> grid.post { it.requestFocus() } } }
+                show(focusId = null, closed = from) // back where the remote was
             }
         }
 
@@ -133,12 +127,21 @@ class HomeActivity : AppCompatActivity() {
         show(focusId = store.lastId)
     }
 
+    /** Where a menu's tile is on the home page. */
+    private fun positionOf(m: Menu): Int {
+        for (tiles in listOf(sections, countries)) {
+            val at = tiles.items.indexOfFirst { it.first == m }
+            if (at >= 0) return page.adapters.takeWhile { it !== tiles }.sumOf { it.itemCount } + at
+        }
+        return -1
+    }
+
     private fun shownChannels(): List<Channel> =
         menu.channels(store).let { list -> topic?.let { t -> list.filter { t in it.groups } } ?: list }
 
     private fun count(n: Int) = when (n) { 0 -> "ריק"; 1 -> "ערוץ אחד"; else -> "$n ערוצים" }
 
-    private fun show(focusId: String?) {
+    private fun show(focusId: String?, closed: Menu? = null) {
         val all = store.channels
         // The last channel of a country was removed, and its menu with it
         if (menu.isCountry && all.none { it.menu == menu }) { menu = Menu.LIVE; topic = null }
@@ -163,34 +166,21 @@ class HomeActivity : AppCompatActivity() {
             live -> "לחיצה ארוכה על ערוץ: מועדפים, שינוי מקום או הסרה"
             else -> "חזרה: למסך הראשי  ·  לחיצה ארוכה על ערוץ: מועדפים, שינוי מקום או הסרה"
         }
-        menus.isVisible = live
-        val abroad = all.map { it.menu }.filter { it.isCountry }.groupingBy { it }.eachCount().toList()
-        val compact = live && abroad.isNotEmpty()
-        countriesView.isVisible = compact
-        if (abroad != countries.items) countries.items = abroad
-        findViewById<View>(R.id.bottom).layoutParams.height = dp(if (compact) 8 else 22)
-        val cardHeight = dp(if (compact) 128 else 140)
-        if (cardHeight != this.cardHeight) { this.cardHeight = cardHeight; adapter.items = list }
-        for (tile in menus.children) {
-            tile.findViewById<TextView>(R.id.count).text = count(all.count { it.menu == tile.tag })
-            // With a row of countries below, one line per tile leaves both rows of live channels on the screen
-            (tile as LinearLayout).orientation = if (compact) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
-            tile.updateLayoutParams<LinearLayout.LayoutParams> {
-                height = dp(if (compact) 44 else 72); topMargin = dp(if (compact) 5 else 8); bottomMargin = topMargin
-            }
-            tile.findViewById<View>(R.id.count).updateLayoutParams<LinearLayout.LayoutParams> {
-                topMargin = dp(if (compact) 0 else 3); marginStart = dp(if (compact) 8 else 0)
-            }
+        val abroad = if (live) all.map { it.menu }.filter { it.isCountry }.groupingBy { it }.eachCount().toList() else emptyList()
+        gap.items = if (live) listOf("") else emptyList()
+        sections.items = if (live) (Section.entries - Section.LIVE).map { x -> Menu.of(x).let { m -> m to all.count { it.menu == m } } } else emptyList()
+        countriesTitle.items = if (abroad.isEmpty()) emptyList() else listOf("ערוצים לפי מדינה")
+        countries.items = abroad
+        val tile = closed?.let(::positionOf) ?: -1
+        when {
+            tile >= 0 -> grid.focusItem(tile)
+            closed == Menu.FAVOURITES || list.isEmpty() && menu == Menu.FAVOURITES -> findViewById<View>(R.id.favourites).requestFocus()
+            list.isEmpty() -> findViewById<View>(R.id.add).requestFocus()
+            else -> grid.focusItem(list.indexOfFirst { it.id == focusId }.coerceAtLeast(0))
         }
-        if (list.isEmpty()) findViewById<View>(if (menu == Menu.FAVOURITES) R.id.favourites else R.id.add).requestFocus()
-        else grid.focusItem(list.indexOfFirst { it.id == focusId }.coerceAtLeast(0))
     }
 
-    private var cardHeight = 0
-    private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
-
     private fun bindCard(v: View, c: Channel) {
-        if (v.layoutParams.height != cardHeight) v.updateLayoutParams { height = cardHeight }
         bindLogo(v, c)
         v.findViewById<TextView>(R.id.name).text = c.label
         v.findViewById<TextView>(R.id.number).text = if (store.isFavourite(c.id)) "★ ${c.number}" else c.number.toString()
@@ -250,6 +240,7 @@ class HomeActivity : AppCompatActivity() {
             Item("לפתוח את האפליקציה במועדפים: " + if (store.startOnFavourites) "פעיל" else "כבוי") {
                 store.startOnFavourites = !store.startOnFavourites; settings()
             },
+            Item("תזכורות: " + Reminders.all(this).size.let { if (it == 0) "אין" else "$it" }) { reminders() },
             Item("עדכון קישורי הערוצים") { refresh(force = true) },
             Item("בדיקה אם יש גרסה חדשה") { checkForUpdate(asked = true) },
             Item("חזרה לרשימת הערוצים המקורית") {
@@ -260,6 +251,20 @@ class HomeActivity : AppCompatActivity() {
             },
             Item("גרסה ${BuildConfig.VERSION_NAME} · סגירה") {},
         ))
+    }
+
+    private fun reminders() {
+        val list = Reminders.all(this)
+        if (list.isEmpty()) return toast("אין תזכורות. קובעים אותן בלוח השידורים, בלחיצה על תוכנית.")
+        val names = store.channels.associate { it.id to it.label }
+        showMenu(this, "תזכורות", list.take(7).map { r ->
+            Item("${Reminders.moment(r.start)}  ·  ${r.title}  ·  ${names[r.channelId].orEmpty()}") {
+                showMenu(this, r.title, listOf(
+                    Item("להשאיר") { reminders() },
+                    Item("לבטל את התזכורת") { Reminders.remove(this, r); toast("התזכורת בוטלה") },
+                ))
+            }
+        } + Item("סגירה") {})
     }
 
     private fun checkForUpdate(asked: Boolean) {
@@ -321,5 +326,5 @@ class HomeActivity : AppCompatActivity() {
         }
     }
 
-    private companion object { const val ALL = "*" }
+    private companion object { const val ALL = "*"; const val COLUMNS = 5 }
 }

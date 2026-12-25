@@ -28,7 +28,9 @@ class GuideActivity : AppCompatActivity() {
         v.setOnFocusChangeListener { _, on -> if (on && c.id != shown?.id) show(c, wait = 250) }
     }) { watch(it) }
 
-    private val programmes = ListAdapter<Programme>(R.layout.programme, { it.start }, ::bindProgramme) { shown?.let(::watch) }
+    private val programmes = ListAdapter<Programme>(R.layout.programme, { it.start }, { v, p ->
+        bindProgramme(v, p, reminder = shown?.let { Reminders.has(this, it, p) } == true)
+    }, onClick = ::choose)
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -93,6 +95,12 @@ class GuideActivity : AppCompatActivity() {
         }
     }
 
+    private fun choose(p: Programme) {
+        val c = shown ?: return
+        if (p.start <= System.currentTimeMillis()) watch(c)
+        else Reminders.offer(this, c, p, watch = { watch(c) }) { programmes.refresh(p) }
+    }
+
     private fun watch(c: Channel) =
         startActivity(Intent(this, PlayerActivity::class.java).putExtra(PlayerActivity.ID, c.id))
 }
@@ -127,12 +135,12 @@ fun List<Programme>.upcoming(now: Long): List<Programme> {
 
 fun noGuideText() = "אין כרגע לוח שידורים." + if (Guide.lastError.isEmpty()) "" else "\n(${Guide.lastError})"
 
-fun bindProgramme(v: View, p: Programme) {
+fun bindProgramme(v: View, p: Programme, reminder: Boolean) {
     val now = System.currentTimeMillis()
     val days = Days(now)
     v.findViewById<TextView>(R.id.time).text = Programme.clock(p.start)
     v.findViewById<TextView>(R.id.day).apply { text = days.second; isVisible = p.start >= days.split }
-    v.findViewById<TextView>(R.id.name).text = if (p.isOn(now)) "${p.title}  ·  עכשיו" else p.title
-    v.findViewById<TextView>(R.id.name).isSelected = p.isOn(now)
+    v.findViewById<TextView>(R.id.name).text = p.title + if (p.isOn(now)) "  ·  עכשיו" else if (reminder) "  ·  תזכורת" else ""
+    v.findViewById<TextView>(R.id.name).isSelected = p.isOn(now) || reminder
     v.findViewById<TextView>(R.id.sub).apply { text = p.text; isVisible = p.text.isNotEmpty() }
 }

@@ -113,6 +113,17 @@ class PlaybackTest {
             while (System.currentTimeMillis() < end) waitFor("stays a minute back") { TimeShift.behind(p()) in 50_000..75_000 }
 
             a.shot("shift")
+            val row = a.findViewById<View>(R.id.picture)
+            assertTrue("all buttons fit", row.right <= (row.parent as View).width && a.findViewById<View>(R.id.toStart).left >= 0)
+            fun pick(text: String) {
+                val rows = org.robolectric.shadows.ShadowDialog.getLatestDialog().findViewById<android.view.ViewGroup>(R.id.menu)
+                (0 until rows.childCount).map { rows.getChildAt(it) as TextView }.first { text in it.text }.performClick()
+            }
+            row.performClick(); pick("גודל"); pick("הגדלה")
+            assertEquals(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM, a.findViewById<PlayerView>(R.id.video).resizeMode)
+            row.performClick(); pick("איכות"); pick("עד 180")
+            assertEquals(180, p().trackSelectionParameters.maxVideoHeight)
+            waitFor("still plays") { p().isPlaying }
             a.findViewById<View>(R.id.toStart).performClick()
             waitFor("start of the programme") { p().isPlaying && TimeShift.behind(p()) in 140_000..175_000 }
 

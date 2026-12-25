@@ -6,6 +6,11 @@ import coil.ImageLoaderFactory
 import coil.decode.SvgDecoder
 
 class App : Application(), ImageLoaderFactory {
+    override fun onCreate() {
+        super.onCreate()
+        registerActivityLifecycleCallbacks(Reminders)
+    }
+
     override fun newImageLoader() = ImageLoader.Builder(this)
         .components { add(SvgDecoder.Factory()) }
         .crossfade(true)

@@ -64,6 +64,15 @@ class Store(private val ctx: Context) {
         favouriteIds = list
     }
 
+    /** The highest picture the viewer wants, in lines; 0 = whatever the connection allows. */
+    var maxHeight: Int
+        get() = prefs.getInt("maxHeight", 0)
+        set(v) = prefs.edit().putInt("maxHeight", v).apply()
+
+    /** How the picture fills the screen, for each channel separately; 0 = all of it, with bars if needed. */
+    fun pictureSize(c: Channel) = prefs.getInt("size:${c.baseId}", 0)
+    fun setPictureSize(c: Channel, mode: Int) = prefs.edit().putInt("size:${c.baseId}", mode).apply()
+
     fun contains(id: String) = channels.any { it.id == id }
 
     fun add(c: Channel) {

@@ -25,6 +25,7 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -82,7 +83,13 @@ class PlayerActivity : AppCompatActivity() {
         v.findViewById<TextView>(R.id.mark).text = if (store.isFavourite(c.id)) "★ ${c.number}" else c.number.toString()
     }) { closePanels(); if (it.id != current.id) tune(it) else showBanner() }
 
-    private val programmes = ListAdapter<Programme>(R.layout.programme, { it.start }, ::bindProgramme) { closePanels() }
+    private val programmes = ListAdapter<Programme>(R.layout.programme, { it.start }, { v, p ->
+        bindProgramme(v, p, reminder = Reminders.has(this, current, p))
+    }) { if (it.start <= System.currentTimeMillis()) closePanels() else remind(it) }
+
+    private fun remind(p: Programme) { Reminders.offer(this, current, p, watch = null) { programmes.refresh(p) } }
+
+    fun isWatching(c: Channel) = ::current.isInitialized && current.id == c.id
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -106,6 +113,7 @@ class PlayerActivity : AppCompatActivity() {
         playPause.setOnClickListener { togglePause() }
         findViewById<View>(R.id.skipBack).setOnClickListener { skip(-TimeShift.STEP_MS) }
         findViewById<View>(R.id.skipForward).setOnClickListener { skip(TimeShift.STEP_MS) }
+        findViewById<View>(R.id.picture).setOnClickListener { pictureMenu() }
         findViewById<View>(R.id.toStart).setOnClickListener { toProgrammeStart() }
         findViewById<View>(R.id.toLive).setOnClickListener { player?.let { TimeShift.toLive(it); it.playWhenReady = true }; openControls(focus = false) }
 
@@ -154,6 +162,7 @@ class PlayerActivity : AppCompatActivity() {
         current = c
         shownBehind = 0
         controls.isVisible = false
+        applyPictureSize()
         if (!intent.hasExtra(PREVIEW) && store.lastId != c.id) {
             store.previousId = store.lastId
             store.lastId = c.id
@@ -208,6 +217,7 @@ class PlayerActivity : AppCompatActivity() {
             .build()
         player = p
         video.player = p
+        applyQuality()
         p.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
                 if (p !== player) return
@@ -320,6 +330,46 @@ class PlayerActivity : AppCompatActivity() {
         p.playWhenReady = !p.playWhenReady
         openControls(focus = !controls.isVisible)
     }
+
+    private fun applyPictureSize() { video.resizeMode = store.pictureSize(current) }
+
+    private fun applyQuality() {
+        val p = player ?: return
+        val max = store.maxHeight.takeIf { it > 0 } ?: Int.MAX_VALUE
+        // A channel that has nothing this small still plays, in the smallest it has
+        p.trackSelectionParameters = p.trackSelectionParameters.buildUpon().setMaxVideoSize(Int.MAX_VALUE, max).build()
+    }
+
+    /** The picture heights the channel broadcasts, best first. */
+    private fun heights(): List<Int> = player?.currentTracks?.groups.orEmpty().filter { it.type == C.TRACK_TYPE_VIDEO }
+        .flatMap { g -> (0 until g.length).map { g.getTrackFormat(it).height } }.filter { it > 0 }.distinct().sortedDescending()
+
+    private fun pictureMenu() {
+        val sizes = listOf(
+            AspectRatioFrameLayout.RESIZE_MODE_FIT to "התמונה המלאה",
+            AspectRatioFrameLayout.RESIZE_MODE_ZOOM to "הגדלה למסך מלא (הקצוות נחתכים)",
+            AspectRatioFrameLayout.RESIZE_MODE_FILL to "מתיחה למסך מלא",
+        )
+        fun mark(on: Boolean) = if (on) "  ✓" else ""
+        val size = store.pictureSize(current)
+        val max = store.maxHeight
+        showMenu(this, "תמונה", listOf(
+            Item("איכות: " + if (max == 0) "אוטומטית" else "עד $max") {
+                val options = (heights() + max).filter { it > 0 }.distinct().sortedDescending()
+                showMenu(this, "איכות", listOf(Item("אוטומטית" + mark(max == 0)) { setQuality(0) }) +
+                    options.map { h -> Item("עד $h" + mark(h == max)) { setQuality(h) } },
+                    if (heights().size < 2) "הערוץ הזה משדר כרגע באיכות אחת." else "איכות נמוכה עוזרת כשהשידור נתקע. ההגדרה חלה על כל הערוצים.")
+            },
+            Item("גודל: " + sizes.first { it.first == size }.second) {
+                showMenu(this, "גודל התמונה", sizes.map { (mode, name) ->
+                    Item(name + mark(mode == size)) { store.setPictureSize(current, mode); applyPictureSize(); openControls(focus = false) }
+                }, "נשמר לערוץ הזה בלבד.")
+            },
+            Item("סגירה") {},
+        ))
+    }
+
+    private fun setQuality(max: Int) { store.maxHeight = max; applyQuality(); openControls(focus = false) }
 
     private fun toggleFavourite() {
         val on = store.toggleFavourite(current.id)
