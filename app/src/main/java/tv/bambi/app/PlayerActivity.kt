@@ -12,6 +12,7 @@ import android.widget.Toast
 import androidx.activity.addCallback
 import androidx.annotation.OptIn
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDialog
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.AudioAttributes
@@ -74,6 +75,11 @@ class PlayerActivity : AppCompatActivity() {
     private var ignoreOk = false
     private val stalled = Runnable { nextAttempt() }
     private val retry = Runnable { tune(current, quiet = true) }
+    /** Nobody answered "still watching?", so the broadcast was stopped. */
+    private var asleep = false
+    private var question: AppCompatDialog? = null
+    private val askIfWatching = Runnable { askIfWatching() }
+    private val fallAsleep = Runnable { fallAsleep() }
     private val commitDigits = Runnable { jumpToNumber() }
 
     private val adapter = ListAdapter<Channel>(R.layout.row, { it.id }, { v, c ->
@@ -141,16 +147,55 @@ class PlayerActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         if (isFinishing) return
-        tune(current)
+        wake()
         tick.run()
     }
 
     override fun onStop() {
         super.onStop()
         handler.removeCallbacksAndMessages(null)
+        question?.dismiss()
         search?.cancel()
         guide?.cancel()
         releasePlayer()
+    }
+
+    // ---- "still watching?" ----
+
+    private fun someoneIsWatching() {
+        handler.removeCallbacks(askIfWatching)
+        handler.removeCallbacks(fallAsleep)
+        val hours = store.askAfterHours
+        if (hours > 0) handler.postDelayed(askIfWatching, hours * HOUR_MS)
+    }
+
+    private fun askIfWatching() {
+        question = showMenu(this, "עדיין צופה?", listOf(Item("כן, להמשיך") {}), "בלי תשובה, השידור ייעצר בעוד 2 דקות.").apply {
+            // Any answer counts, "back" included
+            setOnDismissListener { question = null; if (!asleep) someoneIsWatching() }
+        }
+        handler.postDelayed(fallAsleep, ANSWER_MS)
+    }
+
+    /** Stops the stream and lets the TV turn its screen off. */
+    private fun fallAsleep() {
+        asleep = true
+        question?.dismiss()
+        closePanels()
+        closeBanner()
+        search?.cancel()
+        handler.removeCallbacks(retry)
+        releasePlayer()
+        updateShift()
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        showStatus("עצרנו את השידור כי לא היה אף אחד מול הטלוויזיה.\nלחיצה על כל מקש ממשיכה את הצפייה.", spinner = false)
+    }
+
+    private fun wake() {
+        asleep = false
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        someoneIsWatching()
+        tune(current)
     }
 
     // ---- playback ----
@@ -464,6 +509,10 @@ class PlayerActivity : AppCompatActivity() {
     // ---- remote control ----
 
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
+        if (e.action == KeyEvent.ACTION_DOWN) {
+            if (asleep && e.keyCode != KeyEvent.KEYCODE_BACK) { wake(); return true }
+            if (!asleep) someoneIsWatching()
+        }
         if (e.keyCode in OK) {
             val up = e.action == KeyEvent.ACTION_UP
             if (ignoreOk) { if (up) ignoreOk = false; return true }
@@ -545,6 +594,8 @@ class PlayerActivity : AppCompatActivity() {
         const val PREVIEW = "preview"
         const val FAVOURITES = "favourites"
         private val OK = setOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER)
+        internal var HOUR_MS = 3_600_000L
+        private const val ANSWER_MS = 120_000L
         private const val STALL_MS = 20_000L
         private const val RETRY_MS = 15_000L
         private const val USER_AGENT = "Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"

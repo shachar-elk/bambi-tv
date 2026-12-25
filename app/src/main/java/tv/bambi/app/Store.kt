@@ -73,6 +73,11 @@ class Store(private val ctx: Context) {
     fun pictureSize(c: Channel) = prefs.getInt("size:${c.baseId}", 0)
     fun setPictureSize(c: Channel, mode: Int) = prefs.edit().putInt("size:${c.baseId}", mode).apply()
 
+    /** Hours without a key press before asking whether anyone is still watching; 0 = never. */
+    var askAfterHours: Int
+        get() = prefs.getInt("askAfterHours", 4)
+        set(v) = prefs.edit().putInt("askAfterHours", v).apply()
+
     fun contains(id: String) = channels.any { it.id == id }
 
     fun add(c: Channel) {

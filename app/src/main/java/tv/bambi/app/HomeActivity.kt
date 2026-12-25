@@ -2,7 +2,9 @@ package tv.bambi.app
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.KeyEvent
 import android.view.View
+import android.view.ViewGroup
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.addCallback
@@ -89,14 +91,48 @@ class HomeActivity : AppCompatActivity() {
         }
 
         refresh(force = false)
+        if (state == null && SPLASH_MS > 0) {
+            splash = SplashView(this).also { addContentView(it, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)) }
+            window.decorView.postDelayed(endSplash, SPLASH_MS)
+        } else if (state == null) opened()
+    }
+
+    /** The opening animation, while it is on; the home screen loads behind it. */
+    private var splash: View? = null
+    val isOpening get() = splash != null
+    private val endSplash = Runnable {
+        val v = splash ?: return@Runnable
+        splash = null
+        v.animate().alpha(0f).setDuration(350).withEndAction { (v.parent as? ViewGroup)?.removeView(v) }.start()
+        if (!isFinishing && !isDestroyed) opened()
+    }
+
+    private fun opened() {
         val last = store.lastId
-        if (state == null && store.startOnLast && last != null && store.contains(last)) watch(last)
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.CREATED) && store.startOnLast && last != null && store.contains(last)) watch(last)
+        else if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) checkForUpdateNowAndThen()
+    }
+
+    /** Any key skips the opening, without also acting on the screen behind it. */
+    override fun dispatchKeyEvent(e: KeyEvent): Boolean {
+        if (splash == null) return super.dispatchKeyEvent(e)
+        if (e.action == KeyEvent.ACTION_UP) { window.decorView.removeCallbacks(endSplash); endSplash.run() }
+        return true
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        window.decorView.removeCallbacks(endSplash)
+    }
+
+    private fun checkForUpdateNowAndThen() {
+        if (System.currentTimeMillis() - store.updateCheckedAt > 12 * 60 * 60 * 1000L) checkForUpdate(asked = false)
     }
 
     override fun onStart() {
         super.onStart()
         show(focusId = store.lastId)
-        if (System.currentTimeMillis() - store.updateCheckedAt > 12 * 60 * 60 * 1000L) checkForUpdate(asked = false)
+        if (splash == null) checkForUpdateNowAndThen()
         // Keep "what is on now" true while the home screen stays open
         clock = lifecycleScope.launch { while (true) { delay(60_000); Guide.load(applicationContext); adapter.items.forEach(adapter::refresh) } }
     }
@@ -240,6 +276,11 @@ class HomeActivity : AppCompatActivity() {
             Item("לפתוח את האפליקציה במועדפים: " + if (store.startOnFavourites) "פעיל" else "כבוי") {
                 store.startOnFavourites = !store.startOnFavourites; settings()
             },
+            Item("״עדיין צופה?״: " + if (store.askAfterHours == 0) "כבוי" else "אחרי ${store.askAfterHours} שעות") {
+                showMenu(this, "מתי לשאול ״עדיין צופה?״", listOf(2, 3, 4, 6, 0).map { h ->
+                    Item((if (h == 0) "לא לשאול" else "אחרי $h שעות") + if (h == store.askAfterHours) "  ✓" else "") { store.askAfterHours = h; settings() }
+                }, "אם לא לוחצים על השלט במשך הזמן הזה, ואין תשובה, השידור נעצר.")
+            },
             Item("תזכורות: " + Reminders.all(this).size.let { if (it == 0) "אין" else "$it" }) { reminders() },
             Item("עדכון קישורי הערוצים") { refresh(force = true) },
             Item("בדיקה אם יש גרסה חדשה") { checkForUpdate(asked = true) },
@@ -326,5 +367,10 @@ class HomeActivity : AppCompatActivity() {
         }
     }
 
-    private companion object { const val ALL = "*"; const val COLUMNS = 5 }
+    internal companion object {
+        /** How long the opening stays on; tests turn it off. */
+        var SPLASH_MS = 3_000L
+        private const val ALL = "*"
+        private const val COLUMNS = 5
+    }
 }

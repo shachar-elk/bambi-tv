@@ -43,7 +43,7 @@ class ScreensTest {
     }
 
     // Remote control, not touch: otherwise nothing can take focus
-    @Before fun remoteControl() = InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+    @Before fun remoteControl() { InstrumentationRegistry.getInstrumentation().setInTouchMode(false); HomeActivity.SPLASH_MS = 0; PlayerActivity.HOUR_MS = 3_600_000 }
 
     private fun waitFor(what: String, ok: () -> Boolean) {
         val end = System.currentTimeMillis() + 40_000
@@ -235,6 +235,59 @@ class ScreensTest {
             assertEquals("shown once", 1, Reminders.all(ctx).size)
             menuItem("לעבור לערוץ")
             assertEquals("Keshet12.il@SD", shadowOf(a).nextStartedActivity.getStringExtra(PlayerActivity.ID))
+        }
+    }
+
+    @Test fun openingAnimation() {
+        HomeActivity.SPLASH_MS = 3_000
+        fun find(v: View): SplashView? = v as? SplashView ?: (v as? android.view.ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { find(g.getChildAt(it)) } }
+        ActivityScenario.launch(HomeActivity::class.java).onActivity { a ->
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(300))
+            val splash = find(a.window.decorView)!!
+            for (t in listOf(0.4f, 0.9f, 1.4f, 2.8f)) {
+                val b = Bitmap.createBitmap(splash.width, splash.height, Bitmap.Config.ARGB_8888)
+                splash.drawAt(Canvas(b), t)
+                File("build/shots").mkdirs(); File("build/shots/splash_$t.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 90, it) }
+            }
+            waitFor("ends by itself") { find(a.window.decorView) == null && a.findViewById<RecyclerView>(R.id.grid).focusedChild != null }
+        }
+        ActivityScenario.launch(HomeActivity::class.java).onActivity { a ->
+            Store(ctx).lastId = null
+            assertNotNull(find(a.window.decorView))
+            val menu = a.findViewById<TextView>(R.id.title).text.toString()
+            for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) a.dispatchKeyEvent(KeyEvent(action, KeyEvent.KEYCODE_DPAD_CENTER))
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(600))
+            assertNull("a key skips it", find(a.window.decorView))
+            assertNull("and does nothing else", shadowOf(a).nextStartedActivity)
+            assertEquals(menu, a.findViewById<TextView>(R.id.title).text.toString())
+        }
+    }
+
+    @Test fun asksWhetherSomeoneIsStillWatching() {
+        PlayerActivity.HOUR_MS = 1_000 // so the default 4 hours are 4 seconds
+        ActivityScenario.launch<PlayerActivity>(android.content.Intent(ctx, PlayerActivity::class.java).putExtra(PlayerActivity.ID, "Kan11.il@SD")).onActivity { a ->
+            fun dialog() = org.robolectric.shadows.ShadowDialog.getLatestDialog()
+            fun wait(s: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(s))
+            fun key(k: Int) { a.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, k)); a.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, k)) }
+            fun keepsScreenOn() = a.window.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0
+            wait(3); key(KeyEvent.KEYCODE_INFO); wait(3)
+            assertNull("a key press starts the count again", dialog())
+            wait(2)
+            assertEquals("עדיין צופה?", dialog().findViewById<TextView>(R.id.title).text)
+            menuItem("כן")
+            wait(1); assertFalse(dialog().isShowing); assertTrue(keepsScreenOn())
+            wait(4); assertTrue("asks again", dialog().isShowing)
+            wait(121)
+            assertFalse(dialog().isShowing)
+            assertNull(a.findViewById<androidx.media3.ui.PlayerView>(R.id.video).player)
+            assertFalse("the TV may sleep", keepsScreenOn())
+            wait(60)
+            assertTrue("stays stopped", "עצרנו" in a.findViewById<TextView>(R.id.statusText).text)
+            shot(a.window.decorView, "asleep")
+            key(KeyEvent.KEYCODE_DPAD_UP)
+            assertEquals("the key only wakes, it does not change the channel", "Kan11.il@SD", Store(ctx).lastId)
+            assertTrue(keepsScreenOn())
+            assertFalse("עצרנו" in a.findViewById<TextView>(R.id.statusText).text)
         }
     }
 
