@@ -34,12 +34,14 @@ object Repo {
             val code = o.getString("code").lowercase()
             Country(code, Hebrew.country(code, o.getString("name")), o.optString("flag"))
         }
-        val collator = Collator.getInstance(Hebrew.locale)
+        val collator = Collator.getInstance(Lang.locale)
         val (top, rest) = all.partition { it.code in popular }
         return top.sortedBy { popular.indexOf(it.code) } + rest.sortedWith { a, b -> collator.compare(a.name, b.name) }
     }
 
     @Volatile private var names: Map<String, String>? = null
+
+    fun forgetNames() { names = null }
 
     fun countryName(ctx: Context, code: String): String =
         (names ?: countries(ctx).associate { it.code to it.name }.also { names = it })[code] ?: code.uppercase()

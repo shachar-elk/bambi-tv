@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- A logo in the strip over the picture; only the focused one also shows its name -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="6dp"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:layoutDirection="rtl" android:layout_marginBottom="6dp"
     android:focusable="true" android:clickable="true" android:gravity="center_vertical">
     <FrameLayout android:layout_width="112dp" android:layout_height="76dp" android:background="@drawable/icon_frame" android:padding="5dp" android:duplicateParentState="true">
         <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/plate">

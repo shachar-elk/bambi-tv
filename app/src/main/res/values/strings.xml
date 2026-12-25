@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The texts of the layouts; those in code are next to their translation, in tr() -->
+<resources>
+    <integer name="direction">1</integer> <!-- right to left -->
+    <string name="add_channels">הוספת ערוצים</string>
+    <string name="search_world">חיפוש ערוץ בכל העולם</string>
+    <string name="add_hint">"אישור: הוספה או הסרה  ·  לחיצה ארוכה: צפייה לניסיון"</string>
+    <string name="tv_guide">לוח שידורים</string>
+    <string name="guide_hint">אישור: צפייה או תזכורת</string>
+    <string name="try_again">לנסות שוב</string>
+    <string name="check_update">בדיקה אם יש גרסה חדשה</string>
+    <string name="to_start">לתחילת התוכנית</string>
+    <string name="skip_back">30 שנ׳ אחורה</string>
+    <string name="pause">השהיה</string>
+    <string name="skip_forward">30 שנ׳ קדימה</string>
+    <string name="to_live">לשידור חי</string>
+    <string name="picture">תמונה</string>
+    <string name="player_hint">"למעלה: תפריט  ·  למטה: ערוצים  ·  אישור: רשימה  ·  אישור ארוך: עצירה וחזרה אחורה  ·  ימינה: הקודם  ·  שמאלה: מה בהמשך"</string>
+    <string name="search">חיפוש</string>
+    <string name="search_hint">ערוץ או תוכנית</string>
+    <string name="favorites">★ מועדפים</string>
+    <string name="settings">הגדרות</string>
+</resources>

@@ -18,7 +18,7 @@ import kotlinx.coroutines.launch
 import java.io.IOException
 
 /** Asks for the access code; also what a TV shows whose access was turned off. */
-class LockActivity : AppCompatActivity() {
+class LockActivity : Screen() {
     private lateinit var keys: GridLayout
     private lateinit var message: TextView
     private lateinit var again: View
@@ -45,6 +45,10 @@ class LockActivity : AppCompatActivity() {
         }
         again.setOnClickListener { if (code.length == LENGTH) send() else recheck(asked = true) }
         findViewById<View>(R.id.update).setOnClickListener { checkForUpdate(asked = true) }
+        findViewById<TextView>(R.id.language).apply {
+            text = tr("English", "עברית") // offered in the language it switches to
+            setOnClickListener { Lang.choose(context, !Lang.english); recreate() }
+        }
         show(state?.getString("code").orEmpty())
         explain()
         message.doOnLayout { it.post { if (keys.isVisible) keys.getChildAt(4).requestFocus() else again.requestFocus() } } // needs a size first
@@ -75,17 +79,17 @@ class LockActivity : AppCompatActivity() {
     private fun explain() {
         val state = Access.state(this)
         findViewById<TextView>(R.id.title).text = when (state) {
-            Access.State.BLOCKED -> "הגישה בוטלה"
-            Access.State.STALE -> "צריך חיבור לאינטרנט"
-            else -> "קוד גישה"
+            Access.State.BLOCKED -> tr("הגישה בוטלה", "Access is off")
+            Access.State.STALE -> tr("צריך חיבור לאינטרנט", "Internet needed")
+            else -> tr("קוד גישה", "Access code")
         }
         keys.isVisible = state != Access.State.STALE
         findViewById<View>(R.id.code).isVisible = keys.isVisible
         again.isVisible = state == Access.State.BLOCKED || state == Access.State.STALE
         say(when (state) {
-            Access.State.BLOCKED -> "אפשר להקליד קוד חדש. אם הגישה תוחזר, האפליקציה תיפתח לבד."
-            Access.State.STALE -> "כבר שבוע לא הצלחנו לבדוק את הגישה. כשהחיבור יחזור, האפליקציה תיפתח לבד."
-            else -> "מקלידים את 8 הספרות פעם אחת, והטלוויזיה זוכרת."
+            Access.State.BLOCKED -> tr("אפשר להקליד קוד חדש. אם הגישה תוחזר, האפליקציה תיפתח לבד.", "You can type a new code. If access is turned back on, the app opens by itself.")
+            Access.State.STALE -> tr("כבר שבוע לא הצלחנו לבדוק את הגישה. כשהחיבור יחזור, האפליקציה תיפתח לבד.", "Access could not be checked for a week. The app opens by itself once the connection is back.")
+            else -> tr("מקלידים את 8 הספרות פעם אחת, והטלוויזיה זוכרת.", "Type the 8 digits once, and the TV remembers.")
         })
     }
 
@@ -110,18 +114,18 @@ class LockActivity : AppCompatActivity() {
     private fun send() {
         if (busy) return
         busy = true
-        say("בודק את הקוד…")
+        say(tr("בודק את הקוד…", "Checking the code…"))
         lifecycleScope.launch {
             try {
                 val answer = Access.activate(this@LockActivity, code)
                 if (answer.status == "ok") return@launch enter()
                 show("")
                 say(when (answer.status) {
-                    "wrong" -> "הקוד לא נכון. כדאי לבדוק ולנסות שוב."
-                    "full" -> "הקוד כבר פעיל במספר הטלוויזיות המותר."
-                    "blocked" -> "הקוד הזה חסום."
-                    "wait" -> ((answer.seconds + 59) / 60).let { "יותר מדי ניסיונות. אפשר לנסות שוב " + if (it <= 1) "בעוד דקה." else "בעוד $it דקות." }
-                    else -> "משהו השתבש (${answer.status}). כדאי לנסות שוב."
+                    "wrong" -> tr("הקוד לא נכון. כדאי לבדוק ולנסות שוב.", "Wrong code. Check it and try again.")
+                    "full" -> tr("הקוד כבר פעיל במספר הטלוויזיות המותר.", "This code is already used on as many TVs as it allows.")
+                    "blocked" -> tr("הקוד הזה חסום.", "This code is blocked.")
+                    "wait" -> ((answer.seconds + 59) / 60).let { if (it <= 1) tr("יותר מדי ניסיונות. אפשר לנסות שוב בעוד דקה.", "Too many attempts. Try again in a minute.") else tr("יותר מדי ניסיונות. אפשר לנסות שוב בעוד $it דקות.", "Too many attempts. Try again in $it minutes.") }
+                    else -> tr("משהו השתבש (${answer.status}). כדאי לנסות שוב.", "Something went wrong (${answer.status}). Try again.")
                 })
             } catch (e: IOException) {
                 noConnection(e)
@@ -134,7 +138,7 @@ class LockActivity : AppCompatActivity() {
     private fun recheck(asked: Boolean) {
         if (busy || !again.isVisible || !asked && Access.state(this) == Access.State.NEW) return
         busy = true
-        if (asked) say("בודק…")
+        if (asked) say(tr("בודק…", "Checking…"))
         lifecycleScope.launch {
             try {
                 Access.check(this@LockActivity)
@@ -149,7 +153,8 @@ class LockActivity : AppCompatActivity() {
 
     private fun noConnection(e: IOException) {
         val why = e.message.orEmpty().takeIf { it.startsWith("HTTP") || it in listOf("setup", "error") }
-        say("אין תשובה מהאתר של הקודים" + (why?.let { " ($it)" } ?: "") + ". כדאי לבדוק את האינטרנט ולנסות שוב.")
+        val reason = why?.let { " ($it)" } ?: ""
+        say(tr("אין תשובה מהאתר של הקודים$reason. כדאי לבדוק את האינטרנט ולנסות שוב.", "The access site does not answer$reason. Check the internet connection and try again."))
         again.isVisible = true
         again.requestFocus()
     }
@@ -172,6 +177,6 @@ class LockActivity : AppCompatActivity() {
 
     private companion object {
         const val LENGTH = 8
-        const val DELETE = "מחיקה"
+        val DELETE get() = tr("מחיקה", "Delete")
     }
 }

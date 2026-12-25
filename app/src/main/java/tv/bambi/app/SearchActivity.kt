@@ -34,7 +34,7 @@ object Search {
     fun find(query: String, channels: List<Channel>, now: Long = System.currentTimeMillis()): List<Hit> {
         val q = fold(query)
         if (q.isEmpty()) return emptyList()
-        val byName = channels.filter { c -> q in fold(c.displayName) || q in fold(c.name) || q == c.number.toString() }
+        val byName = channels.filter { c -> q in fold(c.displayName) || q in fold(Hebrew.channelNames[c.baseId].orEmpty()) || q in fold(c.name) || q == c.number.toString() }
             .sortedBy { !fold(it.displayName).startsWith(q) }.map { Hit(it) }
         if (q.length < 2) return byName
         val programmes = channels.flatMap { c -> Guide.known(c).upcoming(now).filter { q in fold(it.title) }.map { Hit(c, it) } }
@@ -44,11 +44,11 @@ object Search {
 }
 
 /** Searches the viewer's channels and their programmes. Has its own keyboard: many TVs come without a Hebrew one. */
-class SearchActivity : AppCompatActivity() {
+class SearchActivity : Screen() {
     private lateinit var all: List<Channel>
     private lateinit var message: TextView
     private var query = ""
-    private var latin = false
+    private var latin = Lang.english
 
     private val keys = ListAdapter<String>(R.layout.key, { it }, { v, k -> (v as TextView).text = if (k == LANGUAGE) (if (latin) "אבג" else "ABC") else k }, onClick = ::press)
 
@@ -58,14 +58,14 @@ class SearchActivity : AppCompatActivity() {
         val now = System.currentTimeMillis()
         v.findViewById<TextView>(R.id.name).text = p?.title ?: h.channel.label
         v.findViewById<TextView>(R.id.sub).text = when {
-            p == null -> Guide.now(h.channel, now)?.let { "עכשיו: ${it.title}" } ?: h.channel.menu.title(this)
-            p.isOn(now) -> "${h.channel.label}  ·  עד ${Programme.clock(p.end)}"
-            else -> "${h.channel.label}  ·  ${Reminders.moment(p.start)}"
+            p == null -> Guide.now(h.channel, now)?.let { tr("עכשיו: ${it.title}", "Now: ${it.title}") } ?: h.channel.menu.title(this)
+            p.isOn(now) -> tr("${h.channel.label}  ·  עד ${Programme.clock(p.end)}", "${h.channel.label.inLine}  ·  until ${Programme.clock(p.end)}")
+            else -> "${h.channel.label.inLine}  ·  ${Reminders.moment(p.start)}"
         }
         v.findViewById<TextView>(R.id.mark).text = when {
-            p == null -> "ערוץ"
-            p.isOn(now) -> "עכשיו"
-            Reminders.has(this, h.channel, p) -> "תזכורת"
+            p == null -> tr("ערוץ", "Channel")
+            p.isOn(now) -> tr("עכשיו", "Now")
+            Reminders.has(this, h.channel, p) -> tr("תזכורת", "Reminder")
             else -> ""
         }
     }, onClick = ::choose)
@@ -119,8 +119,8 @@ class SearchActivity : AppCompatActivity() {
         findViewById<RecyclerView>(R.id.results).scrollToPosition(0)
         message.text = when {
             results.items.isNotEmpty() -> ""
-            query.isBlank() -> "מחפש בערוצים שלך\nובתוכניות של היום ומחר"
-            else -> "לא נמצא ״${query.trim()}״.\nערוצים חדשים מוסיפים ב״הוספת ערוצים״."
+            query.isBlank() -> tr("מחפש בערוצים שלך\nובתוכניות של היום ומחר", "Searches your channels\nand the programs of today and tomorrow")
+            else -> tr("לא נמצא ״${query.trim()}״.\nערוצים חדשים מוסיפים ב״הוספת ערוצים״.", "“${query.trim()}” was not found.\nNew channels are added in “Add channels”.")
         }
     }
 
@@ -146,8 +146,8 @@ class SearchActivity : AppCompatActivity() {
 
     private companion object {
         const val COLUMNS = 6
-        const val SPACE = "רווח"
-        const val DELETE = "מחיקה"
+        val SPACE get() = tr("רווח", "Space")
+        val DELETE get() = tr("מחיקה", "Delete")
         const val LANGUAGE = "ABC/אבג"
     }
 }

@@ -61,7 +61,7 @@ object Guide {
             }
             try {
                 val text = fetch()
-                if (!use(text)) throw IOException("קובץ לא תקין")
+                if (!use(text)) throw IOException(tr("קובץ לא תקין", "bad file"))
                 loadedAt = now
                 lastError = ""
                 file.writeText(text)

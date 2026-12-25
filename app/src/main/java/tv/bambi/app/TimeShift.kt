@@ -46,11 +46,12 @@ object TimeShift {
     fun describeReach(ms: Long): String {
         val minutes = ms / 60_000
         return when {
-            ms < LIVE_MS -> "הערוץ הזה לא שומר שידור אחורה. אפשר לעצור רק לזמן קצר."
-            minutes < 1 -> "בערוץ הזה אפשר לחזור עד ${ms / 1000} שניות אחורה."
-            minutes == 1L -> "בערוץ הזה אפשר לחזור עד דקה אחורה."
-            minutes < 90 -> "בערוץ הזה אפשר לחזור עד $minutes דקות אחורה."
-            else -> "בערוץ הזה אפשר לחזור עד ${minutes / 60} שעות${if (minutes % 60 > 0) " ו־${minutes % 60} דקות" else ""} אחורה."
-        }.replace("עד 1 שעות", "עד שעה")
+            ms < LIVE_MS -> tr("הערוץ הזה לא שומר שידור אחורה. אפשר לעצור רק לזמן קצר.", "This channel keeps nothing to go back to. It can only be paused briefly.")
+            minutes < 1 -> tr("בערוץ הזה אפשר לחזור עד ${ms / 1000} שניות אחורה.", "On this channel you can go back up to ${ms / 1000} seconds.")
+            minutes == 1L -> tr("בערוץ הזה אפשר לחזור עד דקה אחורה.", "On this channel you can go back up to a minute.")
+            minutes < 90 -> tr("בערוץ הזה אפשר לחזור עד $minutes דקות אחורה.", "On this channel you can go back up to $minutes minutes.")
+            else -> tr("בערוץ הזה אפשר לחזור עד ${minutes / 60} שעות${if (minutes % 60 > 0) " ו־${minutes % 60} דקות" else ""} אחורה.",
+                "On this channel you can go back up to ${minutes / 60} hours${if (minutes % 60 > 0) " and ${minutes % 60} minutes" else ""}.")
+        }.replace("עד 1 שעות", "עד שעה").replace("to 1 hours", "to an hour")
     }
 }

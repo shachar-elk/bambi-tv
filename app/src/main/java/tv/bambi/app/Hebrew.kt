@@ -45,9 +45,10 @@ object Hebrew {
         "Travel" to "תיירות", "Weather" to "מזג אוויר",
     )
 
-    fun category(c: String) = categories[c] ?: c
+    fun category(c: String) = if (Lang.english) c else categories[c] ?: c
 
     fun country(code: String, fallback: String): String {
+        if (Lang.english) return fallback
         if (code == "uk") return "בריטניה"
         val name = Locale("", code.uppercase(Locale.ROOT)).getDisplayCountry(locale)
         return if (name.any { it in 'א'..'ת' }) name else fallback

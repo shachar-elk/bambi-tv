@@ -1,13 +1,15 @@
 package tv.bambi.app
 
 /** The home screen's menus. [firstNumber] keeps each menu's channel numbers together (3xx = kids). */
-enum class Section(val title: String, val firstNumber: Int) {
-    LIVE("שידורים חיים", 100),
-    SERIES("סדרות", 200),
-    KIDS("ילדים", 300),
-    SPORTS("ספורט", 400),
-    MOVIES("סרטים", 500),
-    OTHER("אחרים", 600);
+enum class Section(private val hebrew: String, private val english: String, val firstNumber: Int) {
+    LIVE("שידורים חיים", "Live TV", 100),
+    SERIES("סדרות", "Series", 200),
+    KIDS("ילדים", "Kids", 300),
+    SPORTS("ספורט", "Sports", 400),
+    MOVIES("סרטים", "Movies", 500),
+    OTHER("אחרים", "More", 600);
+
+    val title get() = tr(hebrew, english)
 
     companion object {
         /** iptv-org leaves some Israeli channels without a category, or with a vague one. */

@@ -28,7 +28,7 @@ data class Channel(
     val abroad: String?
         get() = if (country == "il") null else listOf(addedFrom, country).firstOrNull { it.isNotEmpty() && it != "il" }
 
-    val displayName get() = Hebrew.channelNames[baseId] ?: name
+    val displayName get() = if (Lang.english) name.removeSuffix(" (Israel)") else Hebrew.channelNames[baseId] ?: name
 
     /** For the screen: the RTL mark keeps names such as "i24 עברית" in reading order. */
     val label get() = if (displayName.any { it in 'א'..'ת' }) "\u200F$displayName" else displayName

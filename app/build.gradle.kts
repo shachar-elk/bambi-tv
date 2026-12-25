@@ -22,8 +22,8 @@ android {
         applicationId = "tv.bambi.app"
         minSdk = 21
         targetSdk = 35
-        versionCode = 15
-        versionName = "1.9.3"
+        versionCode = 16
+        versionName = "1.9.4"
         // The address that checks access codes stays out of the public repository
         buildConfigField("String", "ACCESS_URL", "\"${access.getProperty("url", "")}\"")
     }

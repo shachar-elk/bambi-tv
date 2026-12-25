@@ -8,6 +8,7 @@ import coil.decode.SvgDecoder
 class App : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
+        Lang.load(this)
         registerActivityLifecycleCallbacks(Access)
         registerActivityLifecycleCallbacks(Reminders)
     }

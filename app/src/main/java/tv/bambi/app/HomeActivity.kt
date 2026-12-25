@@ -21,7 +21,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.IOException
 
-class HomeActivity : AppCompatActivity() {
+class HomeActivity : Screen() {
     private lateinit var store: Store
     private lateinit var grid: RecyclerView
     private lateinit var topics: RecyclerView
@@ -37,7 +37,7 @@ class HomeActivity : AppCompatActivity() {
 
     private val topicsAdapter = ListAdapter<String>(R.layout.text_row, { it }, { v, t ->
         v.layoutParams.width = RecyclerView.LayoutParams.WRAP_CONTENT
-        (v as TextView).text = if (t == ALL) "הכול" else Hebrew.category(t)
+        (v as TextView).text = if (t == ALL) tr("הכול", "All") else Hebrew.category(t)
         v.isSelected = t == (topic ?: ALL)
     }) { pickTopic(it) }
 
@@ -185,7 +185,7 @@ class HomeActivity : AppCompatActivity() {
     private fun shownChannels(): List<Channel> =
         menu.channels(store).let { list -> topic?.let { t -> list.filter { t in it.groups } } ?: list }
 
-    private fun count(n: Int) = when (n) { 0 -> "ריק"; 1 -> "ערוץ אחד"; else -> "$n ערוצים" }
+    private fun count(n: Int) = when (n) { 0 -> tr("ריק", "Empty"); 1 -> tr("ערוץ אחד", "1 channel"); else -> tr("$n ערוצים", "$n channels") }
 
     private fun show(focusId: String?, closed: Menu? = null) {
         val all = store.channels
@@ -206,16 +206,16 @@ class HomeActivity : AppCompatActivity() {
         val live = menu == Menu.LIVE
         findViewById<TextView>(R.id.title).text = menu.title(this)
         findViewById<TextView>(R.id.hint).text = when {
-            list.isEmpty() && menu == Menu.FAVOURITES -> "אין עדיין מועדפים. מוסיפים בלחיצה ארוכה על ערוץ."
-            list.isEmpty() -> "אין כאן ערוצים עדיין. אפשר להוסיף ב״הוספת ערוצים״."
-            menu == Menu.FAVOURITES -> "חזרה: למסך הראשי  ·  לחיצה ארוכה על ערוץ: שינוי מקום או הוצאה מהמועדפים"
-            live -> "לחיצה ארוכה על ערוץ: מועדפים, שינוי מקום או הסרה"
-            else -> "חזרה: למסך הראשי  ·  לחיצה ארוכה על ערוץ: מועדפים, שינוי מקום או הסרה"
+            list.isEmpty() && menu == Menu.FAVOURITES -> tr("אין עדיין מועדפים. מוסיפים בלחיצה ארוכה על ערוץ.", "No favorites yet. Hold OK on a channel to add it.")
+            list.isEmpty() -> tr("אין כאן ערוצים עדיין. אפשר להוסיף ב״הוספת ערוצים״.", "No channels here yet. Add some in “Add channels”.")
+            menu == Menu.FAVOURITES -> tr("חזרה: למסך הראשי  ·  לחיצה ארוכה על ערוץ: שינוי מקום או הוצאה מהמועדפים", "Back: home  ·  Hold OK on a channel: move or remove from favorites")
+            live -> tr("לחיצה ארוכה על ערוץ: מועדפים, שינוי מקום או הסרה", "Hold OK on a channel: favorite, move or remove")
+            else -> tr("חזרה: למסך הראשי  ·  לחיצה ארוכה על ערוץ: מועדפים, שינוי מקום או הסרה", "Back: home  ·  Hold OK on a channel: favorite, move or remove")
         }
         val abroad = if (live) all.map { it.menu }.filter { it.isCountry }.groupingBy { it }.eachCount().toList() else emptyList()
         gap.items = if (live) listOf("") else emptyList()
         sections.items = if (live) (Section.entries - Section.LIVE).map { x -> Menu.of(x).let { m -> m to all.count { it.menu == m } } } else emptyList()
-        countriesTitle.items = if (abroad.isEmpty()) emptyList() else listOf("ערוצים לפי מדינה")
+        countriesTitle.items = if (abroad.isEmpty()) emptyList() else listOf(tr("ערוצים לפי מדינה", "Channels by country"))
         countries.items = abroad
         val tile = closed?.let(::positionOf) ?: -1
         when {
@@ -247,34 +247,34 @@ class HomeActivity : AppCompatActivity() {
         val at = list.indexOfFirst { it.id == c.id }
         val neighbour = list.getOrNull(at + 1) ?: list.getOrNull(at - 1)
         fun move(to: Int) { if (inFavourites) store.moveFavourite(c.id, to) else store.move(c.id, to); show(c.id) }
-        val items = mutableListOf(Item("צפייה") { watch(c.id) })
-        if (Guide.covers(c)) items += Item("לוח השידורים להיום") {
+        val items = mutableListOf(Item(tr("צפייה", "Watch")) { watch(c.id) })
+        if (Guide.covers(c)) items += Item(tr("לוח השידורים להיום", "Today's TV guide")) {
             startActivity(Intent(this, GuideActivity::class.java).putExtra(PlayerActivity.ID, c.id))
         }
-        items += Item(if (store.isFavourite(c.id)) "להוציא מהמועדפים" else "להוסיף למועדפים") {
+        items += Item(if (store.isFavourite(c.id)) tr("להוציא מהמועדפים", "Remove from favorites") else tr("להוסיף למועדפים", "Add to favorites")) {
             store.toggleFavourite(c.id)
             show(if (inFavourites) neighbour?.id else c.id)
         }
         // Within one topic the neighbours on the screen are not the neighbours in the list
         if (at > 0 && topic == null) {
-            items += Item("להעביר למקום הראשון") { move(0) }
-            items += Item("להזיז מקום אחד קדימה") { move(at - 1) }
+            items += Item(tr("להעביר למקום הראשון", "Move to first place")) { move(0) }
+            items += Item(tr("להזיז מקום אחד קדימה", "Move one place forward")) { move(at - 1) }
         }
-        if (at < list.lastIndex && topic == null) items += Item("להזיז מקום אחד אחורה") { move(at + 1) }
+        if (at < list.lastIndex && topic == null) items += Item(tr("להזיז מקום אחד אחורה", "Move one place back")) { move(at + 1) }
         val abroad = c.abroad
         if (!inFavourites) {
             items += when {
-                abroad == null -> Item("להעביר לתפריט אחר") {
-                    showMenu(this, "לאיזה תפריט?", (Section.entries - c.section).map { s ->
+                abroad == null -> Item(tr("להעביר לתפריט אחר", "Move to another menu")) {
+                    showMenu(this, tr("לאיזה תפריט?", "Which menu?"), (Section.entries - c.section).map { s ->
                         Item(s.title) { store.moveToSection(c.id, s); show(neighbour?.id) }
                     })
                 }
-                c.section == Section.LIVE -> Item("להחזיר לתפריט ${Menu.country(abroad).title(this)}") {
+                c.section == Section.LIVE -> Item(tr("להחזיר לתפריט ${Menu.country(abroad).title(this)}", "Move back to ${Menu.country(abroad).title(this)}")) {
                     store.moveToSection(c.id, Section.of(c)); show(neighbour?.id)
                 }
-                else -> Item("להעביר לשידורים החיים") { store.moveToSection(c.id, Section.LIVE); show(neighbour?.id) }
+                else -> Item(tr("להעביר לשידורים החיים", "Move to Live TV")) { store.moveToSection(c.id, Section.LIVE); show(neighbour?.id) }
             }
-            items += Item("להסיר מהרשימה") { store.remove(c.id); show(neighbour?.id) }
+            items += Item(tr("להסיר מהרשימה", "Remove from the list")) { store.remove(c.id); show(neighbour?.id) }
         }
         showMenu(this, c.label, items)
     }

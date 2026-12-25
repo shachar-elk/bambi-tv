@@ -7,7 +7,7 @@ data class Menu(val key: String) {
     val section get() = Section.entries.firstOrNull { it.name == key }
 
     fun title(ctx: Context): String = when {
-        this == FAVOURITES -> "מועדפים"
+        this == FAVOURITES -> tr("מועדפים", "Favorites")
         section != null -> section!!.title
         else -> Repo.countryName(ctx, key.removePrefix(COUNTRY))
     }

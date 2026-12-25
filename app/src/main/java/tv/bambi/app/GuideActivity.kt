@@ -16,7 +16,7 @@ import kotlinx.coroutines.launch
 import java.util.Calendar
 
 /** What is on today and tomorrow, channel by channel. */
-class GuideActivity : AppCompatActivity() {
+class GuideActivity : Screen() {
     private lateinit var programmesView: RecyclerView
     private lateinit var message: TextView
     private var shown: Channel? = null
@@ -46,7 +46,7 @@ class GuideActivity : AppCompatActivity() {
         list.adapter = channels
         // Coming back from the programmes lands on the channel they belong to, not on whichever is level with them
         findViewById<ColumnView>(R.id.programmes).sideways = { direction ->
-            if (direction != View.FOCUS_RIGHT) null
+            if (direction != if (Lang.english) View.FOCUS_LEFT else View.FOCUS_RIGHT) null
             else list.findViewHolderForAdapterPosition(channels.items.indexOfFirst { it.id == shown?.id })?.itemView
         }
 
@@ -57,12 +57,12 @@ class GuideActivity : AppCompatActivity() {
             setOnClickListener {
                 val at = programmes.items.indexOfFirst { it.start >= Days(System.currentTimeMillis()).split }
                 if (at >= 0) programmesView.focusItem(at, top = true)
-                else Toast.makeText(context, "אין עדיין לוח ל${days.second} בערוץ הזה", Toast.LENGTH_SHORT).show()
+                else Toast.makeText(context, tr("אין עדיין לוח ל${days.second} בערוץ הזה", "This channel has no guide for ${days.second.lowercase()} yet"), Toast.LENGTH_SHORT).show()
             }
         }
         findViewById<ColumnView>(R.id.programmes).leaveUpwards = true
 
-        message.text = "טוען לוח שידורים…"
+        message.text = tr("טוען לוח שידורים…", "Loading the TV guide…")
         lifecycleScope.launch {
             Guide.load(applicationContext)
             val all = Store(this@GuideActivity).channels.filter(Guide::covers).sortedBy { it.section }
@@ -86,7 +86,7 @@ class GuideActivity : AppCompatActivity() {
         job?.cancel()
         job = lifecycleScope.launch {
             programmes.items = emptyList()
-            message.text = "טוען לוח שידורים…"
+            message.text = tr("טוען לוח שידורים…", "Loading the TV guide…")
             delay(wait) // the remote may just be passing over this channel
             val now = System.currentTimeMillis()
             programmes.items = Guide.known(c).upcoming(now)
@@ -124,8 +124,8 @@ class Days(now: Long) {
     }
 
     // At 2 in the morning, what starts at 5 is not "tomorrow" but today
-    val first get() = if (afterMidnight) "הלילה" else "היום"
-    val second get() = if (afterMidnight) "היום" else "מחר"
+    val first get() = if (afterMidnight) tr("הלילה", "Tonight") else tr("היום", "Today")
+    val second get() = if (afterMidnight) tr("היום", "Today") else tr("מחר", "Tomorrow")
 }
 
 /** From the programme on air until the end of tomorrow. */
@@ -134,14 +134,14 @@ fun List<Programme>.upcoming(now: Long): List<Programme> {
     return filter { it.end > now && it.start < end }
 }
 
-fun noGuideText() = "אין כרגע לוח שידורים." + if (Guide.lastError.isEmpty()) "" else "\n(${Guide.lastError})"
+fun noGuideText() = tr("אין כרגע לוח שידורים.", "No TV guide right now.") + if (Guide.lastError.isEmpty()) "" else "\n(${Guide.lastError})"
 
 fun bindProgramme(v: View, p: Programme, reminder: Boolean) {
     val now = System.currentTimeMillis()
     val days = Days(now)
     v.findViewById<TextView>(R.id.time).text = Programme.clock(p.start)
     v.findViewById<TextView>(R.id.day).apply { text = days.second; isVisible = p.start >= days.split }
-    v.findViewById<TextView>(R.id.name).text = p.title + if (p.isOn(now)) "  ·  עכשיו" else if (reminder) "  ·  תזכורת" else ""
+    v.findViewById<TextView>(R.id.name).text = p.title.inLine + if (p.isOn(now)) tr("  ·  עכשיו", "  ·  Now") else if (reminder) tr("  ·  תזכורת", "  ·  Reminder") else ""
     v.findViewById<TextView>(R.id.name).isSelected = p.isOn(now) || reminder
     v.findViewById<TextView>(R.id.sub).apply { text = p.text; isVisible = p.text.isNotEmpty() }
 }

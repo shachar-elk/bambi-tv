@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shown when the viewer chose English -->
+<resources>
+    <integer name="direction">0</integer> <!-- left to right -->
+    <string name="add_channels">Add channels</string>
+    <string name="search_world">Search channels worldwide</string>
+    <string name="add_hint">"OK: add or remove  ·  Hold OK: try it out"</string>
+    <string name="tv_guide">TV guide</string>
+    <string name="guide_hint">OK: watch or set a reminder</string>
+    <string name="try_again">Try again</string>
+    <string name="check_update">Check for a new version</string>
+    <string name="to_start">Program start</string>
+    <string name="skip_back">Back 30 sec</string>
+    <string name="pause">Pause</string>
+    <string name="skip_forward">Forward 30 sec</string>
+    <string name="to_live">Go live</string>
+    <string name="picture">Picture</string>
+    <string name="player_hint">"Up: menu  ·  Down: channels  ·  OK: list  ·  Hold OK: pause and go back  ·  Right: last channel  ·  Left: what\'s next"</string>
+    <string name="search">Search</string>
+    <string name="search_hint">Channel or program</string>
+    <string name="favorites">★ Favorites</string>
+    <string name="settings">Settings</string>
+</resources>

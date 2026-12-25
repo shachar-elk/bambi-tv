@@ -38,7 +38,7 @@ import org.json.JSONObject
 import kotlin.math.abs
 
 @OptIn(UnstableApi::class)
-class PlayerActivity : AppCompatActivity() {
+class PlayerActivity : Screen() {
     /** One way of playing the channel: an address, and the format to assume (null = detect). */
     private class Attempt(val channel: Channel, val mime: String?)
 
@@ -157,7 +157,7 @@ class PlayerActivity : AppCompatActivity() {
         findViewById<View>(R.id.favourite).apply { isVisible = preview == null; setOnClickListener { toggleFavourite() } }
         val id = state?.getString(ID) ?: intent.getStringExtra(ID)
         current = channels.firstOrNull { it.id == id } ?: channels.firstOrNull() ?: return finish()
-        if (preview != null) findViewById<TextView>(R.id.bannerHint).text = "צפייה לניסיון  ·  חזרה: לרשימת הערוצים להוספה"
+        if (preview != null) findViewById<TextView>(R.id.bannerHint).text = tr("צפייה לניסיון  ·  חזרה: לרשימת הערוצים להוספה", "Trying it out  ·  Back: to the list of channels to add")
 
         onBackPressedDispatcher.addCallback(this) { when {
                 list.isVisible || icons.isVisible || schedule.isVisible || topMenu.isVisible -> closePanels()
@@ -226,7 +226,7 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     private fun askIfWatching() {
-        question = showMenu(this, "עדיין צופה?", listOf(Item("כן, להמשיך") {}), "בלי תשובה, השידור ייעצר בעוד 2 דקות.").apply {
+        question = showMenu(this, tr("עדיין צופה?", "Still watching?"), listOf(Item(tr("כן, להמשיך", "Yes, continue")) {}), tr("בלי תשובה, השידור ייעצר בעוד 2 דקות.", "Without an answer, the broadcast stops in 2 minutes.")).apply {
             // Any answer counts, "back" included
             setOnDismissListener { question = null; if (!asleep) someoneIsWatching() }
         }
@@ -244,7 +244,7 @@ class PlayerActivity : AppCompatActivity() {
         releasePlayer()
         updateShift()
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        showStatus("עצרנו את השידור כי לא היה אף אחד מול הטלוויזיה.\nלחיצה על כל מקש ממשיכה את הצפייה.", spinner = false)
+        showStatus(tr("עצרנו את השידור כי לא היה אף אחד מול הטלוויזיה.\nלחיצה על כל מקש ממשיכה את הצפייה.", "The broadcast was stopped because nobody seemed to be watching.\nPress any key to continue."), spinner = false)
     }
 
     private fun wake() {
@@ -270,7 +270,7 @@ class PlayerActivity : AppCompatActivity() {
         }
         attempts = ArrayDeque(attemptsFor(c))
         lookedForAlternatives = false
-        if (!quiet) { showStatus("טוען…", spinner = true); showBanner() }
+        if (!quiet) { showStatus(tr("טוען…", "Loading…"), spinner = true); showBanner() }
         nextAttempt()
     }
 
@@ -298,8 +298,8 @@ class PlayerActivity : AppCompatActivity() {
             return
         }
         releasePlayer()
-        val advice = if (menu.size > 1) "\nאפשר לעבור ערוץ עם החץ למטה." else ""
-        showStatus("${current.label} לא זמין כרגע.$advice", spinner = false)
+        val advice = if (menu.size > 1) tr("\nאפשר לעבור ערוץ עם החץ למטה.", "\nPress down to choose another channel.") else ""
+        showStatus(tr("${current.label} לא זמין כרגע.$advice", "${current.label} is not available right now.$advice"), spinner = false)
         handler.postDelayed(retry, RETRY_MS)
     }
 
@@ -326,7 +326,7 @@ class PlayerActivity : AppCompatActivity() {
                 when (state) {
                     Player.STATE_READY -> showStatus(null, false)
                     Player.STATE_BUFFERING -> {
-                        showStatus("טוען…", spinner = true)
+                        showStatus(tr("טוען…", "Loading…"), spinner = true)
                         handler.postDelayed(stalled, STALL_MS)
                     }
                     Player.STATE_ENDED -> nextAttempt()
@@ -339,7 +339,7 @@ class PlayerActivity : AppCompatActivity() {
                 val fellOff = (!p.playWhenReady || shownBehind > 0) && System.currentTimeMillis() - rescuedAt > STALL_MS
                 if (fellOff) {
                     rescuedAt = System.currentTimeMillis()
-                    Toast.makeText(this@PlayerActivity, "הקטע הזה כבר לא שמור בערוץ. ממשיכים מהשידור החי.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this@PlayerActivity, tr("הקטע הזה כבר לא שמור בערוץ. ממשיכים מהשידור החי.", "The channel no longer keeps this part. Continuing live."), Toast.LENGTH_LONG).show()
                 }
                 if (fellOff || error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
                     p.seekToDefaultPosition()
@@ -395,12 +395,12 @@ class PlayerActivity : AppCompatActivity() {
         val now = Guide.now(current, t)
         findViewById<View>(R.id.bannerGuide).isVisible = now != null
         if (now == null) return false
-        findViewById<TextView>(R.id.bannerNow).text = "${now.title}  ·  עד ${Programme.clock(now.end)}"
+        findViewById<TextView>(R.id.bannerNow).text = tr("${now.title}  ·  עד ${Programme.clock(now.end)}", "${now.title.inLine}  ·  until ${Programme.clock(now.end)}")
         findViewById<ProgressBar>(R.id.bannerProgress).apply { progress = now.progress(t); isVisible = !controls.isVisible }
         findViewById<TextView>(R.id.bannerText).apply { text = now.text; isVisible = now.text.isNotEmpty() }
         val next = Guide.next(current, t)
         findViewById<TextView>(R.id.bannerNext).apply {
-            text = next?.let { "הבא בתור, ${Programme.clock(it.start)}: ${it.title}" }; isVisible = next != null
+            text = next?.let { tr("הבא בתור, ${Programme.clock(it.start)}: ${it.title}", "Next, ${Programme.clock(it.start)}: ${it.title}") }; isVisible = next != null
         }
         return true
     }
@@ -447,26 +447,26 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun pictureMenu() {
         val sizes = listOf(
-            AspectRatioFrameLayout.RESIZE_MODE_FIT to "התמונה המלאה",
-            AspectRatioFrameLayout.RESIZE_MODE_ZOOM to "הגדלה למסך מלא (הקצוות נחתכים)",
-            AspectRatioFrameLayout.RESIZE_MODE_FILL to "מתיחה למסך מלא",
+            AspectRatioFrameLayout.RESIZE_MODE_FIT to tr("התמונה המלאה", "Whole picture"),
+            AspectRatioFrameLayout.RESIZE_MODE_ZOOM to tr("הגדלה למסך מלא (הקצוות נחתכים)", "Zoom to full screen (edges are cut)"),
+            AspectRatioFrameLayout.RESIZE_MODE_FILL to tr("מתיחה למסך מלא", "Stretch to full screen"),
         )
         fun mark(on: Boolean) = if (on) "  ✓" else ""
         val size = store.pictureSize(current)
         val max = store.maxHeight
-        showMenu(this, "תמונה", listOf(
-            Item("איכות: " + if (max == 0) "אוטומטית" else "עד $max") {
+        showMenu(this, tr("תמונה", "Picture"), listOf(
+            Item(tr("איכות: ", "Quality: ") + if (max == 0) tr("אוטומטית", "automatic") else tr("עד $max", "up to $max")) {
                 val options = (heights() + max).filter { it > 0 }.distinct().sortedDescending()
-                showMenu(this, "איכות", listOf(Item("אוטומטית" + mark(max == 0)) { setQuality(0) }) +
-                    options.map { h -> Item("עד $h" + mark(h == max)) { setQuality(h) } },
-                    if (heights().size < 2) "הערוץ הזה משדר כרגע באיכות אחת." else "איכות נמוכה עוזרת כשהשידור נתקע. ההגדרה חלה על כל הערוצים.")
+                showMenu(this, tr("איכות", "Quality"), listOf(Item(tr("אוטומטית", "Automatic") + mark(max == 0)) { setQuality(0) }) +
+                    options.map { h -> Item(tr("עד $h", "Up to $h") + mark(h == max)) { setQuality(h) } },
+                    if (heights().size < 2) tr("הערוץ הזה משדר כרגע באיכות אחת.", "This channel has only one quality right now.") else tr("איכות נמוכה עוזרת כשהשידור נתקע. ההגדרה חלה על כל הערוצים.", "A lower quality helps when the broadcast gets stuck. This applies to all channels."))
             },
-            Item("גודל: " + sizes.first { it.first == size }.second) {
-                showMenu(this, "גודל התמונה", sizes.map { (mode, name) ->
+            Item(tr("גודל: ", "Size: ") + sizes.first { it.first == size }.second) {
+                showMenu(this, tr("גודל התמונה", "Picture size"), sizes.map { (mode, name) ->
                     Item(name + mark(mode == size)) { store.setPictureSize(current, mode); applyPictureSize(); openControls(focus = false) }
-                }, "נשמר לערוץ הזה בלבד.")
+                }, tr("נשמר לערוץ הזה בלבד.", "Kept for this channel only."))
             },
-            Item("סגירה") {},
+            Item(tr("סגירה", "Close")) {},
         ))
     }
 
@@ -475,7 +475,7 @@ class PlayerActivity : AppCompatActivity() {
     private fun toggleFavourite() {
         val on = store.toggleFavourite(current.id)
         if (intent.getBooleanExtra(FAVOURITES, false)) favourites = store.favourites
-        Toast.makeText(this, if (on) "${current.label} נוסף למועדפים" else "${current.label} הוסר מהמועדפים", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, if (on) tr("${current.label} נוסף למועדפים", "${current.label} was added to favorites") else tr("${current.label} הוסר מהמועדפים", "${current.label} was removed from favorites"), Toast.LENGTH_SHORT).show()
         openControls(focus = false)
     }
 
@@ -492,7 +492,7 @@ class PlayerActivity : AppCompatActivity() {
     private fun toProgrammeStart() {
         val p = player ?: return
         val behind = programmeStart(p)
-        if (behind == null) Toast.makeText(this, "תחילת התוכנית לא שמורה בערוץ הזה.", Toast.LENGTH_SHORT).show()
+        if (behind == null) Toast.makeText(this, tr("תחילת התוכנית לא שמורה בערוץ הזה.", "The start of the program is not kept on this channel."), Toast.LENGTH_SHORT).show()
         else { TimeShift.to(p, behind); p.playWhenReady = true }
         openControls(focus = false)
     }
@@ -507,7 +507,7 @@ class PlayerActivity : AppCompatActivity() {
 
         findViewById<TextView>(R.id.shift).apply {
             isVisible = !banner.isVisible && !topMenu.isVisible && !icons.isVisible && !list.isVisible && !schedule.isVisible && (paused || shownBehind > 0)
-            text = listOf(if (paused) "מושהה" else "", lag).filter { it.isNotEmpty() }.joinToString("  ")
+            text = listOf(if (paused) tr("מושהה", "Paused") else "", lag).filter { it.isNotEmpty() }.joinToString("  ")
         }
         if (!controls.isVisible || p == null) return
         val reach = TimeShift.reach(p)
@@ -516,11 +516,11 @@ class PlayerActivity : AppCompatActivity() {
         dim(R.id.skipForward, shownBehind == 0L)
         dim(R.id.toLive, shownBehind == 0L && !paused)
         dim(R.id.toStart, programmeStart(p) == null)
-        findViewById<TextView>(R.id.favourite).text = if (store.isFavourite(current.id)) "★ מועדף" else "☆ מועדף"
-        playPause.text = if (paused) "המשך" else "השהיה"
+        findViewById<TextView>(R.id.favourite).text = if (store.isFavourite(current.id)) tr("★ מועדף", "★ Favorite") else tr("☆ מועדף", "☆ Favorite")
+        playPause.text = if (paused) tr("המשך", "Resume") else tr("השהיה", "Pause")
         findViewById<ProgressBar>(R.id.shiftBar).progress =
             if (reach <= 0) 1000 else (1000 - 1000 * shownBehind / reach).toInt().coerceIn(0, 1000)
-        findViewById<TextView>(R.id.shiftNow).text = lag.ifEmpty { "שידור חי" }
+        findViewById<TextView>(R.id.shiftNow).text = lag.ifEmpty { tr("שידור חי", "Live") }
         findViewById<TextView>(R.id.shiftReach).text = TimeShift.describeReach(reach)
         fillGuide()
     }
@@ -533,7 +533,7 @@ class PlayerActivity : AppCompatActivity() {
         val message = findViewById<TextView>(R.id.scheduleMessage)
         programmes.items = emptyList()
         message.isVisible = true
-        message.text = "טוען לוח שידורים…"
+        message.text = tr("טוען לוח שידורים…", "Loading the TV guide…")
         guide?.cancel()
         val c = current
         guide = lifecycleScope.launch {

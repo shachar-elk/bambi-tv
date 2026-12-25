@@ -20,7 +20,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.IOException
 
-class AddActivity : AppCompatActivity() {
+class AddActivity : Screen() {
     private lateinit var store: Store
     private lateinit var channelsView: RecyclerView
     private lateinit var message: TextView
@@ -40,7 +40,7 @@ class AddActivity : AppCompatActivity() {
 
     private val categories = ListAdapter<String>(R.layout.text_row, { it }, { v, c ->
         v.layoutParams.width = RecyclerView.LayoutParams.WRAP_CONTENT
-        (v as TextView).text = if (c == ALL) "הכול" else Hebrew.category(c)
+        (v as TextView).text = if (c == ALL) tr("הכול", "All") else Hebrew.category(c)
         v.isSelected = c == (category ?: ALL)
     }) { pickCategory(it) }
 
@@ -83,7 +83,7 @@ class AddActivity : AppCompatActivity() {
         country = c
         previous?.let(countries::refresh)
         countries.refresh(c)
-        load("אין כרגע ערוצים זמינים ב${c.name}", moveFocus) { Repo.country(applicationContext, c.code) }
+        load(tr("אין כרגע ערוצים זמינים ב${c.name}", "No channels available in ${c.name} right now"), moveFocus) { Repo.country(applicationContext, c.code) }
     }
 
     private fun onSearch(q: String) {
@@ -91,7 +91,7 @@ class AddActivity : AppCompatActivity() {
             if (q.isEmpty()) country?.let { open(it, moveFocus = false) }
             return
         }
-        load("לא נמצא ערוץ בשם ״$q״.\nערוצים מחו״ל כדאי לחפש באנגלית.", moveFocus = false) {
+        load(tr("לא נמצא ערוץ בשם ״$q״.\nערוצים מחו״ל כדאי לחפש באנגלית.", "No channel called “$q” was found."), moveFocus = false) {
             delay(350) // wait for typing to settle
             Repo.world(applicationContext).filter { q in it.name.lowercase() || q.lowercase() in it.name.lowercase() || q in it.displayName }
                 .sortedBy { !it.name.startsWith(q, ignoreCase = true) && !it.displayName.startsWith(q) }
@@ -103,13 +103,13 @@ class AddActivity : AppCompatActivity() {
         job?.cancel()
         job = lifecycleScope.launch {
             channels.items = emptyList()
-            message.text = "טוען ערוצים…"
+            message.text = tr("טוען ערוצים…", "Loading channels…")
             loaded = try {
                 source()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: IOException) {
-                message.text = "לא הצלחנו לטעון את הערוצים.\nכדאי לבדוק את החיבור לאינטרנט ולנסות שוב."
+                message.text = tr("לא הצלחנו לטעון את הערוצים.\nכדאי לבדוק את החיבור לאינטרנט ולנסות שוב.", "Could not load the channels.\nCheck the internet connection and try again.")
                 categories.items = emptyList()
                 return@launch
             }
@@ -141,7 +141,7 @@ class AddActivity : AppCompatActivity() {
         val place = if (search.text.isNotBlank()) countries.items.firstOrNull { it.code == c.country }?.name else null
         v.findViewById<TextView>(R.id.sub).text = (listOfNotNull(place) + c.groups.map(Hebrew::category)).joinToString(" · ")
         val on = c.id in chosen
-        v.findViewById<TextView>(R.id.mark).apply { text = if (on) "✓ ברשימה" else "+ הוספה"; isSelected = on }
+        v.findViewById<TextView>(R.id.mark).apply { text = if (on) tr("✓ ברשימה", "✓ Added") else tr("+ הוספה", "+ Add"); isSelected = on }
     }
 
     private fun toggle(c: Channel) {
@@ -149,7 +149,7 @@ class AddActivity : AppCompatActivity() {
             val added = c.copy(addedFrom = if (search.text.isBlank()) country?.code.orEmpty() else "", section = Section.of(c))
             store.add(added)
             toast?.cancel()
-            toast = Toast.makeText(this, "נוסף לתפריט ${added.menu.title(this)}", Toast.LENGTH_SHORT).apply { show() }
+            toast = Toast.makeText(this, tr("נוסף לתפריט ${added.menu.title(this)}", "Added to ${added.menu.title(this)}"), Toast.LENGTH_SHORT).apply { show() }
         }
         chosen = store.channels.map { it.id }.toSet()
         channels.refresh(c)

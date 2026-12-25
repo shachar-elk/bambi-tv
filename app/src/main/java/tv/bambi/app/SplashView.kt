@@ -156,7 +156,7 @@ class SplashView @JvmOverloads constructor(context: Context, attrs: AttributeSet
 
         small.textSize = h * 0.05f
         small.alpha = (255 * part(t, 0.85f, 1.15f)).toInt()
-        canvas.drawText("טוען את", cx, h * 0.598f, small)
+        canvas.drawText(tr("טוען את", "Loading"), cx, h * 0.598f, small)
 
         val name = context.getString(R.string.app_name)
         var x = cx - letters.measureText(name) / 2
@@ -171,7 +171,7 @@ class SplashView @JvmOverloads constructor(context: Context, attrs: AttributeSet
 
         small.textSize = h * 0.036f
         small.alpha = (255 * part(t, 1.7f, 2.1f)).toInt()
-        canvas.drawText("\u200Fגרסה ${BuildConfig.VERSION_NAME}", cx, h * 0.845f, small)
+        canvas.drawText(tr("\u200Fגרסה ${BuildConfig.VERSION_NAME}", "Version ${BuildConfig.VERSION_NAME}"), cx, h * 0.845f, small)
     }
 
     private companion object {
