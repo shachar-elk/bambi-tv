@@ -1,6 +1,6 @@
 {
-  "versionCode": 9,
-  "versionName": "1.7",
-  "notes": "מסך פתיחה חדש, ושאלת ״עדיין צופה?״ שעוצרת את השידור אם נרדמתם.",
-  "sha256": "aa46844add6400a0f49936a282f9292d91d527f6cc1adacc9a508f8457b8cc0c"
+  "versionCode": 10,
+  "versionName": "1.8",
+  "notes": "אחרי העדכון מקלידים קוד גישה פעם אחת. כדאי להכין את הקוד לפני שמעדכנים.",
+  "sha256": "5e31bfca1822a112bdbbff8d9e12ea0e9ec2f73c850c70abb72163fec7a899e8"
 }
