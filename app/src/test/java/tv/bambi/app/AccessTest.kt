@@ -11,6 +11,7 @@ import androidx.core.view.isVisible
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.After
@@ -35,6 +36,7 @@ class AccessTest {
     private val ctx = ApplicationProvider.getApplicationContext<android.app.Application>()
     private val prefs get() = ctx.getSharedPreferences("access", Context.MODE_PRIVATE)
     private val real = Access.send
+    private val updates = Updater.base
     private var reply: (Map<String, String>) -> String = { throw IOException("offline") }
     private val asked = mutableListOf<Map<String, String>>()
 
@@ -46,7 +48,7 @@ class AccessTest {
         Access.url = "https://example.invalid/"
         Access.send = { synchronized(asked) { asked += it }; JSONObject(reply(it)) }
     }
-    @After fun end() { Access.forget(); Access.url = ""; Access.send = real }
+    @After fun end() { Access.forget(); Access.url = ""; Access.send = real; Updater.base = updates }
 
     private fun says(status: String, more: String = "") = """{"app":"bambi","status":"$status"$more}"""
     private fun waitFor(what: String, ok: () -> Boolean) {
@@ -56,6 +58,8 @@ class AccessTest {
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50)); Thread.sleep(10)
         }
     }
+    /** Jumps ahead, instead of living through every second in between. */
+    private fun later(d: Duration) { org.robolectric.shadows.ShadowSystemClock.advanceBy(d); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(1)) }
     private fun started() = shadowOf(ctx).nextStartedActivity?.component?.shortClassName
     private fun shot(v: View, name: String) {
         val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888); v.draw(Canvas(b))
@@ -127,9 +131,34 @@ class AccessTest {
         ActivityScenario.launch(GuideActivity::class.java).onActivity {
             waitFor("first check") { asked.size == 1 }
             reply = { says("unknown") }
-            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(16))
+            later(Duration.ofHours(23))
+            assertEquals("not more than once a day", 1, asked.size)
+            later(Duration.ofMinutes(80))
             waitFor("code replaced or deleted") { Access.state(ctx) == Access.State.NEW }
             waitFor("code screen") { started() == ".LockActivity" }
+        }
+    }
+
+    @Test fun asksAtEveryOpening() {
+        allowed()
+        reply = { says("ok") }
+        ActivityScenario.launch(GuideActivity::class.java).use { s ->
+            fun idle(d: Duration) = shadowOf(Looper.getMainLooper()).idleFor(d)
+            waitFor("opened") { asked.size == 1 }
+            s.moveToState(androidx.lifecycle.Lifecycle.State.CREATED); idle(Duration.ofMinutes(2))
+            s.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED); idle(Duration.ofSeconds(5)); Thread.sleep(50)
+            assertEquals("a short break is the same opening", 1, asked.size)
+            s.moveToState(androidx.lifecycle.Lifecycle.State.CREATED); later(Duration.ofMinutes(30))
+            assertEquals("nothing while closed", 1, asked.size)
+            s.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+            waitFor("opened again") { asked.size == 2 }
+            // No answer: tried again within the hour, not a day later
+            reply = { throw IOException("offline") }
+            s.moveToState(androidx.lifecycle.Lifecycle.State.CREATED); later(Duration.ofMinutes(30)); s.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+            waitFor("opened without a connection") { asked.size == 3 }
+            repeat(25) { idle(Duration.ofMillis(10)); Thread.sleep(20) } // the failure has to arrive before the clock jumps
+            later(Duration.ofMinutes(50)); assertEquals(3, asked.size)
+            later(Duration.ofMinutes(30)); waitFor("tried again") { asked.size == 4 }
         }
     }
 
@@ -170,13 +199,25 @@ class AccessTest {
         val site = System.getenv("BAMBI_TEST_SITE"); val code = System.getenv("BAMBI_TEST_CODE"); assumeTrue(site != null && code != null)
         Access.send = real
         Access.url = "$site/moved/api.php" // redirected, like "www"
-        runBlocking {
+        // The download reports to the main thread, so that one has to stay free
+        val all = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).async {
             assertEquals("wrong", Access.activate(ctx, "00000000").status)
             assertEquals("ok", Access.activate(ctx, code!!).status)
             assertEquals(Access.State.OPEN, Access.state(ctx))
             Access.check(ctx); assertEquals(Access.State.OPEN, Access.state(ctx))
+            // An update: locked by tools/release.py, opened with the key the site gives
+            Updater.base = "$site/app"
+            val u = Updater.check()!!
+            assertEquals("99.0", u.name)
+            var percent = 0
+            assertEquals("pretend apk ".repeat(20_000), Updater.download(ctx, u) { percent = it }.readText())
+            assertEquals(100, percent)
+            prefs.edit().putString("token", "stranger").commit()
+            assertTrue("no key without access", runCatching { Updater.download(ctx, u) {} }.exceptionOrNull() is IOException)
             Access.url = "$site/away"
             assertTrue(runCatching { Access.check(ctx) }.exceptionOrNull() is IOException)
         }
+        waitFor("all answers") { all.isCompleted }
+        runBlocking { all.await() }
     }
 }

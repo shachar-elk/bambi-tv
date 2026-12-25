@@ -27,7 +27,7 @@ import java.security.MessageDigest
 
 /**
  * The access code. It is typed once; the site answers with a token that this TV keeps, also through updates.
- * The site is asked again at every opening and while the app is on, so a code that was turned off stops working.
+ * The site is asked again at every opening, and once a day while the app stays open, so a code that was turned off stops working.
  */
 object Access : Application.ActivityLifecycleCallbacks {
     enum class State { NEW, OPEN, BLOCKED, STALE }
@@ -36,8 +36,13 @@ object Access : Application.ActivityLifecycleCallbacks {
 
     /** How long the app keeps working when the site cannot be reached. */
     const val GRACE_MS = 7 * 24 * 3_600_000L
-    private const val EVERY_MS = 15 * 60_000L
+    private const val DAY_MS = 24 * 3_600_000L
+    /** After no answer. */
+    private const val RETRY_MS = 3_600_000L
+    /** Closing and opening within this time counts as one opening. */
     private const val AGAIN_MS = 5 * 60_000L
+    /** How often to look at the clock; this alone does not use the network. */
+    private const val LOOK_MS = 15 * 60_000L
 
     /** Comes from access.properties, which is not in the repository. Without it the app needs no code. */
     internal var url = BuildConfig.ACCESS_URL
@@ -48,9 +53,12 @@ object Access : Application.ActivityLifecycleCallbacks {
     private val handler = Handler(Looper.getMainLooper())
     private var screen: Activity? = null
     private var asking: Job? = null
+    /** When to ask next, in time since the TV started; 0 = now. */
+    private var askAt = 0L
     private var askedAt = 0L
+    private var screens = 0
     private val tick = object : Runnable {
-        override fun run() { screen?.let(::ask); handler.postDelayed(this, EVERY_MS) }
+        override fun run() { screen?.let(::ask); handler.postDelayed(this, LOOK_MS) }
     }
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("access", Context.MODE_PRIVATE)
@@ -84,7 +92,7 @@ object Access : Application.ActivityLifecycleCallbacks {
         if (answer.status == "ok") {
             val token = o.optString("token").ifEmpty { throw IOException("no token") }
             prefs(app).edit().putString("token", token).putLong("okAt", System.currentTimeMillis()).remove("blocked").apply()
-            askedAt = SystemClock.elapsedRealtime()
+            asked()
         }
         return answer
     }
@@ -101,6 +109,15 @@ object Access : Application.ActivityLifecycleCallbacks {
             "blocked" -> prefs(app).edit().putBoolean("blocked", true).apply()
             "unknown" -> prefs(app).edit().remove("token").remove("okAt").remove("blocked").apply()
         }
+    }
+
+    /** Opens the update files. Throws [IOException] when the site does not give it. */
+    suspend fun filesKey(ctx: Context): ByteArray {
+        val token = prefs(ctx).getString("token", null) ?: throw IOException("no access")
+        val o = request(mapOf("token" to token, "version" to BuildConfig.VERSION_NAME, "files" to "1"))
+        val key = o.optString("key")
+        if (answer(o).status != "ok" || !key.matches(Regex("[0-9a-f]{64}"))) throw IOException("no key")
+        return key.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
     }
 
     private fun answer(o: JSONObject): Answer {
@@ -156,18 +173,25 @@ object Access : Application.ActivityLifecycleCallbacks {
 
     // ---- while the app is open ----
 
+    private fun asked(next: Long = DAY_MS) {
+        askedAt = SystemClock.elapsedRealtime()
+        askAt = askedAt + next
+    }
+
     private fun ask(a: Activity) {
         if (a is LockActivity || url.isEmpty() || asking?.isActive == true) return
-        if (askedAt != 0L && SystemClock.elapsedRealtime() - askedAt < AGAIN_MS) return
-        askedAt = SystemClock.elapsedRealtime()
+        if (SystemClock.elapsedRealtime() < askAt) return
+        asked()
         asking = scope.launch {
-            try { check(a) } catch (e: IOException) { return@launch } // the days of grace go on
+            try { check(a) } catch (e: IOException) { asked(RETRY_MS); return@launch } // the days of grace go on
             val now = screen ?: return@launch
             if (now !is LockActivity && !(now is HomeActivity && now.isOpening)) allow(now)
         }
     }
 
     override fun onActivityStarted(a: Activity) {
+        // From none to one: the app was just opened, or came back
+        if (screens++ == 0 && SystemClock.elapsedRealtime() - askedAt > AGAIN_MS) askAt = 0
         // The opening animation asks by itself when it ends
         if (a !is LockActivity && !(a is HomeActivity && a.isOpening)) allow(a)
     }
@@ -184,10 +208,10 @@ object Access : Application.ActivityLifecycleCallbacks {
         handler.removeCallbacks(tick)
     }
 
-    internal fun forget() { askedAt = 0; asking?.cancel(); screen = null; handler.removeCallbacks(tick) }
+    internal fun forget() { screens = 0; askAt = 0; askedAt = 0; asking?.cancel(); screen = null; handler.removeCallbacks(tick) }
 
     override fun onActivityCreated(a: Activity, state: Bundle?) {}
-    override fun onActivityStopped(a: Activity) {}
+    override fun onActivityStopped(a: Activity) { screens = (screens - 1).coerceAtLeast(0) }
     override fun onActivitySaveInstanceState(a: Activity, out: Bundle) {}
     override fun onActivityDestroyed(a: Activity) {}
 }

@@ -19,7 +19,7 @@ class GuideTest {
     /** The guide actually published for the app; needs network. */
     @Test fun publishedGuideCoversTheLiveChannels() {
         Guide.forget()
-        val g = Guide.parse(Repo.downloadGzip("https://github.com/shachar-elk/bambi-tv/releases/download/guide/guide.json.gz"))
+        val g = Guide.parse(Repo.downloadGzip(Guide.URL))
         val now = System.currentTimeMillis()
         for (id in Hebrew.live) {
             val on = g[id]?.firstOrNull { it.isOn(now) }

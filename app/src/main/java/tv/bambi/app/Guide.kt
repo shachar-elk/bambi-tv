@@ -22,9 +22,9 @@ data class Programme(val start: Long, val end: Long, val title: String, val text
     }
 }
 
-/** Programme guide: one small file that tools/guide.py rebuilds in the project's repository every three hours. */
+/** Programme guide: one small file that the public bambi-files repository rebuilds every three hours. */
 object Guide {
-    private const val URL = "https://github.com/shachar-elk/bambi-tv/releases/download/guide/guide.json.gz"
+    internal const val URL = "https://github.com/shachar-elk/bambi-files/releases/download/guide/guide.json.gz"
     private const val FRESH_MS = 3 * 60 * 60 * 1000L
     private const val RETRY_MS = 2 * 60 * 1000L
 

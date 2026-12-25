@@ -55,7 +55,10 @@ class LockActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         // Opens by itself as soon as the access is turned on again
-        waiting = lifecycleScope.launch { while (true) { if (!busy && code.isEmpty()) recheck(asked = false); delay(60_000) } }
+        waiting = lifecycleScope.launch {
+            var times = 0
+            while (true) { if (!busy && code.isEmpty()) recheck(asked = false); delay(if (times++ < 10) 60_000 else 15 * 60_000) }
+        }
     }
 
     override fun onStop() {

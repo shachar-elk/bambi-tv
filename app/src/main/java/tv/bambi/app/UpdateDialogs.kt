@@ -40,7 +40,7 @@ private fun AppCompatActivity.update(u: Updater.Update) {
             val apk = Updater.download(applicationContext, u) { title.text = "מוריד את העדכון… $it%" }
             if (!Updater.install(this@update, apk)) toast("הטלוויזיה הזו לא מאפשרת להתקין מכאן")
         } catch (e: IOException) {
-            toast("ההורדה לא הצליחה. כדאי לנסות שוב.")
+            toast(if (Access.state(this@update) in listOf(Access.State.NEW, Access.State.BLOCKED)) "כדי לעדכן צריך קוד גישה פעיל" else "ההורדה לא הצליחה. כדאי לנסות שוב.")
         } finally {
             dialog.dismiss()
         }

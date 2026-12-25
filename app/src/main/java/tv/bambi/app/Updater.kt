@@ -10,21 +10,31 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONException
 import org.json.JSONObject
+import java.io.DataInputStream
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import javax.crypto.Cipher
+import javax.crypto.CipherInputStream
+import javax.crypto.spec.IvParameterSpec
+import javax.crypto.spec.SecretKeySpec
 
-/** Offers new versions published in the project's repository. Android itself checks that the signature matches. */
+/**
+ * Offers new versions. The files are public but locked; the site gives the key only to TVs whose access is on.
+ * Android itself checks that the signature matches.
+ */
 object Updater {
-    private const val BASE = "https://raw.githubusercontent.com/shachar-elk/bambi-tv/main/release"
+    /** Tests replace this. */
+    internal var base = "https://raw.githubusercontent.com/shachar-elk/bambi-files/main/app"
 
     class Update(val code: Int, val name: String, val notes: String, val sha256: String)
 
     /** The newer version, or null when this one is current. */
     suspend fun check(): Update? = withContext(Dispatchers.IO) {
-        parse(Repo.download("$BASE/version.json")).takeIf { it.code > BuildConfig.VERSION_CODE }
+        parse(Repo.download("$base/version.json")).takeIf { it.code > BuildConfig.VERSION_CODE }
     }
 
     internal fun parse(json: String): Update = try {
@@ -37,15 +47,16 @@ object Updater {
     suspend fun download(ctx: Context, u: Update, progress: (Int) -> Unit): File = withContext(Dispatchers.IO) {
         val dir = File(ctx.cacheDir, "update").apply { deleteRecursively(); mkdirs() }
         val file = File(dir, "BAMBI.TV-${u.code}.apk")
-        val c = URL("$BASE/BAMBI.TV.apk").openConnection() as HttpURLConnection
+        val key = Access.filesKey(ctx)
+        val c = URL("$base/BAMBI.TV.bin").openConnection() as HttpURLConnection
         c.connectTimeout = 15_000
         c.readTimeout = 30_000
         try {
             if (c.responseCode != 200) throw IOException("HTTP ${c.responseCode}")
-            val total = c.contentLength
+            val total = c.contentLength - 16 // without the start that unlock() takes off
             val hash = MessageDigest.getInstance("SHA-256")
             file.outputStream().use { out ->
-                c.inputStream.use { input ->
+                unlock(c.inputStream, key).use { input ->
                     val buffer = ByteArray(64 * 1024)
                     var done = 0L
                     while (true) {
@@ -64,6 +75,15 @@ object Updater {
         } finally {
             c.disconnect()
         }
+    }
+
+    /** The first 16 bytes are random and start the AES counter; tools/release.py is the other side of this. */
+    internal fun unlock(from: InputStream, key: ByteArray): InputStream {
+        val start = ByteArray(16)
+        DataInputStream(from).readFully(start)
+        val cipher = Cipher.getInstance("AES/CTR/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), IvParameterSpec(start))
+        return CipherInputStream(from, cipher)
     }
 
     /** Opens Android's installer. False when this TV has none. */
