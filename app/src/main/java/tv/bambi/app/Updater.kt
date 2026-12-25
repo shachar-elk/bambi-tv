@@ -18,7 +18,6 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 import javax.crypto.Cipher
-import javax.crypto.CipherInputStream
 import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
@@ -56,17 +55,21 @@ object Updater {
             val total = c.contentLength - 16 // without the start that unlock() takes off
             val hash = MessageDigest.getInstance("SHA-256")
             file.outputStream().use { out ->
-                unlock(c.inputStream, key).use { input ->
+                c.inputStream.use { input ->
+                    val cipher = unlock(input, key)
                     val buffer = ByteArray(64 * 1024)
                     var done = 0L
+                    var shown = -1
                     while (true) {
                         val n = input.read(buffer)
                         if (n < 0) break
-                        out.write(buffer, 0, n)
-                        hash.update(buffer, 0, n)
+                        cipher.update(buffer, 0, n)?.let { out.write(it); hash.update(it) }
                         done += n
-                        if (total > 0) { val percent = (done * 100 / total).toInt(); withContext(Dispatchers.Main) { progress(percent) } }
+                        val percent = if (total > 0) (done * 100 / total).toInt() else shown
+                        // The screen is told only of what it will show; more would slow the download down
+                        if (percent != shown) { shown = percent; withContext(Dispatchers.Main) { progress(percent) } }
                     }
+                    cipher.doFinal()?.let { out.write(it); hash.update(it) }
                 }
             }
             val actual = hash.digest().joinToString("") { "%02x".format(it) }
@@ -78,12 +81,12 @@ object Updater {
     }
 
     /** The first 16 bytes are random and start the AES counter; tools/release.py is the other side of this. */
-    internal fun unlock(from: InputStream, key: ByteArray): InputStream {
+    internal fun unlock(from: InputStream, key: ByteArray): Cipher {
         val start = ByteArray(16)
         DataInputStream(from).readFully(start)
         val cipher = Cipher.getInstance("AES/CTR/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), IvParameterSpec(start))
-        return CipherInputStream(from, cipher)
+        return cipher
     }
 
     /** Opens Android's installer. False when this TV has none. */

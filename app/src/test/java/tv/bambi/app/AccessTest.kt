@@ -214,6 +214,17 @@ class AccessTest {
             assertEquals(100, percent)
             prefs.edit().putString("token", "stranger").commit()
             assertTrue("no key without access", runCatching { Updater.download(ctx, u) {} }.exceptionOrNull() is IOException)
+            // The real published file, through the same steps
+            val opened = File("../files.key")
+            if (opened.exists()) {
+                Access.send = { JSONObject().put("app", "bambi").put("status", "ok").put("key", opened.readText().trim()) }
+                Updater.base = updates
+                val began = System.currentTimeMillis()
+                val apk = Updater.download(ctx, Updater.parse(Repo.download("$updates/version.json"))) {}
+                println("DBG published update: ${apk.length()} bytes in ${System.currentTimeMillis() - began} ms")
+                assertTrue(apk.length() > 5_000_000)
+                Access.send = real
+            }
             Access.url = "$site/away"
             assertTrue(runCatching { Access.check(ctx) }.exceptionOrNull() is IOException)
         }
