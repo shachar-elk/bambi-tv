@@ -7,6 +7,15 @@ import android.view.ViewGroup
 
 /** Puts its children one after the other, and goes on to another line when a line is full. */
 class FlowLayout @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : ViewGroup(context, attrs) {
+    /** Chooses where a sideways press that leaves the lines lands; null leaves it to Android. */
+    var sideways: ((direction: Int) -> View?)? = null
+
+    override fun focusSearch(focused: View, direction: Int): View? {
+        val next = super.focusSearch(focused, direction)
+        if (next?.parent === this || direction != View.FOCUS_LEFT && direction != View.FOCUS_RIGHT) return next
+        return sideways?.invoke(direction) ?: next
+    }
+
     override fun onMeasure(widthSpec: Int, heightSpec: Int) {
         val width = MeasureSpec.getSize(widthSpec)
         measureChildren(MeasureSpec.makeMeasureSpec(width, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))

@@ -76,6 +76,8 @@ open class AddActivity : Screen() {
         categories = findViewById(R.id.categories)
 
         for (id in listOf(R.id.countries, R.id.channels)) findViewById<ColumnView>(id).leaveUpwards = true
+        findViewById<ColumnView>(R.id.channels).sideways = ::backToCountry
+        categories.sideways = ::backToCountry
 
         chosen = store.channels.map { it.id }.toSet()
         countries.items = Repo.countries(this)
@@ -88,6 +90,16 @@ open class AddActivity : Screen() {
             if (channels.items.isNotEmpty()) channelsView.focusItem(0)
             true
         }
+    }
+
+    /** Coming back to the countries lands on the one whose channels are shown, not on whichever is level with them. */
+    private fun backToCountry(direction: Int): View? {
+        if (direction != if (Lang.english) View.FOCUS_LEFT else View.FOCUS_RIGHT) return null
+        val list = findViewById<RecyclerView>(R.id.countries)
+        val i = countries.items.indexOf(country)
+        list.findViewHolderForAdapterPosition(i)?.let { return it.itemView }
+        list.focusItem(i) // scrolled out of sight; until it is back, the focus waits where it is
+        return currentFocus
     }
 
     private fun open(c: Country, moveFocus: Boolean) {

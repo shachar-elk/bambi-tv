@@ -371,6 +371,28 @@ class ScreensTest {
         }
     }
 
+    @Test fun comesBackToTheCountryThatIsShown() {
+        for (screen in listOf(AddActivity::class.java, AddOver::class.java)) ActivityScenario.launch(screen).onActivity { a ->
+            val list = a.findViewById<RecyclerView>(R.id.countries); val channels = a.findViewById<RecyclerView>(R.id.channels)
+            fun at() = list.focusedChild?.let(list::getChildAdapterPosition)
+            waitFor("israel") { channels.childCount > 0 && list.focusedChild != null }
+            repeat(2) { press(a, View.FOCUS_DOWN) }; assertEquals(2, at())
+            list.focusedChild.performClick() // Britain
+            waitFor("britain") { channels.focusedChild != null }
+            press(a, View.FOCUS_LEFT); repeat(4) { press(a, View.FOCUS_DOWN) }
+            repeat(2) { press(a, View.FOCUS_RIGHT) }
+            assertEquals("from the channels", 2, at())
+            // From the topics too
+            a.findViewById<FlowLayout>(R.id.categories).getChildAt(0).requestFocus(); press(a, View.FOCUS_RIGHT)
+            assertEquals("from the topics", 2, at())
+            // And when the countries were scrolled on without choosing another
+            repeat(25) { press(a, View.FOCUS_DOWN) }; assertEquals(27, at())
+            press(a, View.FOCUS_LEFT); assertNotNull(channels.focusedChild)
+            repeat(2) { press(a, View.FOCUS_RIGHT) }
+            assertEquals("after scrolling away", 2, at())
+        }
+    }
+
     /** On a real TV every step of the scrolling stayed on the screen: whatever is there must be replaced, not painted over. */
     @Test fun nothingIsLeftOfAnEarlierFrame() {
         fun check(a: Screen, alpha: Int) {
