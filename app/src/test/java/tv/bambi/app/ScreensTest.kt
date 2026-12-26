@@ -371,6 +371,25 @@ class ScreensTest {
         }
     }
 
+    /** On a real TV every step of the scrolling stayed on the screen: whatever is there must be replaced, not painted over. */
+    @Test fun nothingIsLeftOfAnEarlierFrame() {
+        fun check(a: Screen, alpha: Int) {
+            val list = a.findViewById<RecyclerView>(R.id.countries); waitFor("countries") { list.focusedChild != null }
+            val v = a.window.decorView; var wiped = 0
+            val content = a.findViewById<View>(android.R.id.content)
+            repeat(12) { press(a, View.FOCUS_DOWN) }
+            // An earlier frame, as bright as can be; without the window's own background, as on that TV
+            val b = android.graphics.Bitmap.createBitmap(v.width, v.height, android.graphics.Bitmap.Config.ARGB_8888); b.eraseColor(android.graphics.Color.MAGENTA)
+            content.draw(android.graphics.Canvas(b))
+            for (x in 0 until b.width step 7) for (y in 0 until b.height step 7) b.getPixel(x, y).let { p ->
+                if (android.graphics.Color.red(p) > 180 && android.graphics.Color.blue(p) > 180 && android.graphics.Color.green(p) < 90) wiped++ }
+            assertEquals("pixels left over", 0, wiped)
+            assertEquals(alpha, android.graphics.Color.alpha(b.getPixel(5, 5)))
+        }
+        ActivityScenario.launch(AddActivity::class.java).onActivity { check(it, 255) }
+        ActivityScenario.launch(AddOver::class.java).onActivity { check(it, 166) }
+    }
+
     @Test fun screensOverThePicture() {
         val app = shadowOf(ctx)
         for (c in listOf(HomeOver::class, GuideOver::class, SearchOver::class, AddOver::class)) {

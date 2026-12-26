@@ -3,6 +3,8 @@
     <string name="app_name" translatable="false">BAMBI.TV</string>
 
     <color name="night">#12201C</color>
+    <!-- night, with the picture showing through -->
+    <color name="veil">#A612201C</color>
     <color name="moss">#1D302A</color>
     <color name="moss_light">#2C463D</color>
     <!-- Mid tone on purpose: channel logos come in both black and white -->
@@ -28,7 +30,7 @@
     </style>
     <style name="Bambi.Over">
         <item name="android:windowIsTranslucent">true</item>
-        <item name="android:windowBackground">#A612201C</item>
+        <item name="android:windowBackground">@color/veil</item>
         <item name="tile">#B31D302A</item>
         <item name="tileLight">#B32C463D</item>
     </style>
