@@ -13,9 +13,10 @@
             android:textSize="15sp" android:textColor="@color/cream_dim" android:visibility="gone" />
     </LinearLayout>
     <Space android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
-    <TextView android:id="@+id/search" style="@style/Pill" android:paddingStart="16dp" android:paddingEnd="16dp" android:layout_marginEnd="8dp" android:text="@string/search" />
-    <TextView android:id="@+id/favourites" style="@style/Pill" android:paddingStart="16dp" android:paddingEnd="16dp" android:layout_marginEnd="8dp" android:text="@string/favorites" />
-    <TextView android:id="@+id/guide" style="@style/Pill" android:paddingStart="16dp" android:paddingEnd="16dp" android:layout_marginEnd="8dp" android:text="@string/tv_guide" />
-    <TextView android:id="@+id/add" style="@style/Pill" android:paddingStart="16dp" android:paddingEnd="16dp" android:text="@string/add_channels" />
-    <TextView android:id="@+id/settings" style="@style/Pill" android:paddingStart="16dp" android:paddingEnd="16dp" android:layout_marginStart="8dp" android:text="@string/settings" />
+    <TextView android:id="@+id/search" style="@style/Pill" android:paddingStart="12dp" android:paddingEnd="12dp" android:layout_marginEnd="8dp" android:text="@string/search" />
+    <TextView android:id="@+id/favourites" style="@style/Pill" android:paddingStart="12dp" android:paddingEnd="12dp" android:layout_marginEnd="8dp" android:text="@string/favorites" />
+    <TextView android:id="@+id/guide" style="@style/Pill" android:paddingStart="12dp" android:paddingEnd="12dp" android:layout_marginEnd="8dp" android:text="@string/tv_guide" />
+    <TextView android:id="@+id/radio" style="@style/Pill" android:paddingStart="12dp" android:paddingEnd="12dp" android:layout_marginEnd="8dp" android:text="@string/radio" />
+    <TextView android:id="@+id/add" style="@style/Pill" android:paddingStart="12dp" android:paddingEnd="12dp" android:text="@string/add_channels" />
+    <TextView android:id="@+id/settings" style="@style/Pill" android:paddingStart="12dp" android:paddingEnd="12dp" android:layout_marginStart="8dp" android:text="@string/settings" />
 </LinearLayout>

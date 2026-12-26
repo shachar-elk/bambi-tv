@@ -76,6 +76,8 @@ open class HomeActivity : Screen() {
         findViewById<View>(R.id.search).setOnClickListener { go(SearchActivity::class.java, SearchOver::class.java) }
         findViewById<View>(R.id.favourites).setOnClickListener { open(Menu.FAVOURITES) }
         findViewById<View>(R.id.guide).setOnClickListener { go(GuideActivity::class.java, GuideOver::class.java) }
+        // It has its own sound, so it covers the picture instead of opening over it
+        findViewById<View>(R.id.radio).setOnClickListener { go(RadioActivity::class.java, RadioActivity::class.java) }
         findViewById<View>(R.id.add).setOnClickListener { go(AddActivity::class.java, AddOver::class.java) }
         findViewById<View>(R.id.settings).setOnClickListener { settings { open(Menu.LIVE) } }
 

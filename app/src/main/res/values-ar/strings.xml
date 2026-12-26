@@ -19,4 +19,6 @@
     <string name="search_hint">قناة أو برنامج</string>
     <string name="favorites">★ المفضلة</string>
     <string name="settings">الإعدادات</string>
+    <string name="radio">راديو</string>
+    <string name="search_radio">البحث عن محطة في كل العالم</string>
 </resources>

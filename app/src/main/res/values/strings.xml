@@ -20,4 +20,6 @@
     <string name="search_hint">ערוץ או תוכנית</string>
     <string name="favorites">★ מועדפים</string>
     <string name="settings">הגדרות</string>
+    <string name="radio">רדיו</string>
+    <string name="search_radio">חיפוש תחנה בכל העולם</string>
 </resources>

@@ -507,8 +507,8 @@ class ScreensTest {
             assertTrue(open()); assertEquals("the channel stays", "Kan11.il@SD", Store(ctx).lastId)
             assertEquals("חיפוש", focused())
             shot(a.window.decorView, "top_menu")
-            val seen = mutableListOf(focused()); repeat(5) { press(a, View.FOCUS_LEFT); seen += focused() }
-            assertEquals(listOf("חיפוש", "★ מועדפים", "לוח שידורים", "הוספת ערוצים", "הגדרות", "הגדרות"), seen)
+            val seen = mutableListOf(focused()); repeat(6) { press(a, View.FOCUS_LEFT); seen += focused() }
+            assertEquals(listOf("חיפוש", "★ מועדפים", "לוח שידורים", "רדיו", "הוספת ערוצים", "הגדרות", "הגדרות"), seen)
             key(KeyEvent.KEYCODE_DPAD_DOWN); assertFalse("down closes", open()); assertEquals("Kan11.il@SD", Store(ctx).lastId)
             key(KeyEvent.KEYCODE_DPAD_UP); a.onBackPressedDispatcher.onBackPressed(); assertFalse("back closes", open()); assertFalse(a.isFinishing)
             key(KeyEvent.KEYCODE_DPAD_UP); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(11)); assertFalse("closes by itself", open())
@@ -516,6 +516,7 @@ class ScreensTest {
 
             fun choose(id: Int) { key(KeyEvent.KEYCODE_DPAD_UP); a.findViewById<View>(id).performClick(); assertFalse(open()) }
             choose(R.id.search); assertEquals(".SearchOver", started().component!!.shortClassName)
+            choose(R.id.radio); assertEquals("not over the picture, so that the channel stops", ".RadioActivity", started().component!!.shortClassName)
             choose(R.id.add); assertEquals(".AddOver", started().component!!.shortClassName)
             choose(R.id.guide); started().let { assertEquals(".GuideOver", it.component!!.shortClassName); assertEquals("Keshet12.il@SD", it.getStringExtra(PlayerActivity.ID)) }
             choose(R.id.favourites); started().let { assertEquals(".HomeOver", it.component!!.shortClassName); assertEquals(Menu.FAVOURITES.key, it.getStringExtra(HomeActivity.MENU)) }

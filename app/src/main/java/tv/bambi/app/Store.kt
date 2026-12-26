@@ -64,6 +64,18 @@ class Store(private val ctx: Context) {
         favouriteIds = list
     }
 
+    /** Whole stations, so that they still play when the database no longer has them. */
+    var radioFavourites: List<Station>
+        get() = JSONArray(prefs.getString("radioFavourites", "[]")).let { a -> (0 until a.length()).map { Station.fromJson(a.getJSONArray(it)) } }
+        private set(v) = prefs.edit().putString("radioFavourites", JSONArray(v.map { it.toJson() }).toString()).apply()
+
+    fun isRadioFavourite(id: String) = radioFavourites.any { it.id == id }
+
+    fun toggleRadioFavourite(s: Station) {
+        val list = radioFavourites
+        radioFavourites = if (list.any { it.id == s.id }) list.filter { it.id != s.id } else list + s
+    }
+
     /** The highest picture the viewer wants, in lines; 0 = whatever the connection allows. */
     var maxHeight: Int
         get() = prefs.getInt("maxHeight", 0)

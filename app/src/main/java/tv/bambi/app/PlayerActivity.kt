@@ -149,6 +149,7 @@ class PlayerActivity : Screen() {
         choose(R.id.search) { startActivity(Intent(this, SearchOver::class.java)) }
         choose(R.id.favourites) { startActivity(Intent(this, HomeOver::class.java).putExtra(HomeActivity.MENU, Menu.FAVOURITES.key)) }
         choose(R.id.guide) { startActivity(Intent(this, GuideOver::class.java).putExtra(ID, current.id)) }
+        choose(R.id.radio) { startActivity(Intent(this, RadioActivity::class.java)) }
         choose(R.id.add) { startActivity(Intent(this, AddOver::class.java)) }
         choose(R.id.settings) { settings { goHome(Menu.LIVE) } }
 
