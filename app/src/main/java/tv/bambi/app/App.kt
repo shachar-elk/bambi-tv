@@ -9,6 +9,7 @@ class App : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         Lang.load(this)
+        Store(this).prepare()
         registerActivityLifecycleCallbacks(Access)
         registerActivityLifecycleCallbacks(Reminders)
     }

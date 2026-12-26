@@ -45,13 +45,22 @@ object Hebrew {
         "Travel" to "תיירות", "Weather" to "מזג אוויר",
     )
 
-    fun category(c: String) = if (Lang.english) c else categories[c] ?: c
+    private val arabicCategories = mapOf(
+        "Animation" to "رسوم متحركة", "Auto" to "سيارات", "Business" to "أعمال", "Classic" to "كلاسيك", "Comedy" to "كوميديا",
+        "Cooking" to "طبخ", "Culture" to "ثقافة", "Documentary" to "وثائقي", "Education" to "تعليم", "Entertainment" to "ترفيه",
+        "Family" to "عائلة", "General" to "عام", "Interactive" to "تفاعلي", "Kids" to "أطفال", "Legislative" to "برلمان",
+        "Lifestyle" to "أسلوب حياة", "Movies" to "أفلام", "Music" to "موسيقى", "News" to "أخبار", "Outdoor" to "طبيعة ورحلات",
+        "Public" to "عمومي", "Relax" to "استرخاء", "Religious" to "دين", "Science" to "علوم", "Series" to "مسلسلات",
+        "Shop" to "تسوق", "Sports" to "رياضة", "Travel" to "سفر", "Weather" to "طقس",
+    )
+
+    fun category(c: String) = when { Lang.english -> c; Lang.arabic -> arabicCategories[c] ?: c; else -> categories[c] ?: c }
 
     fun country(code: String, fallback: String): String {
         if (Lang.english) return fallback
-        if (code == "uk") return "בריטניה"
-        val name = Locale("", code.uppercase(Locale.ROOT)).getDisplayCountry(locale)
-        return if (name.any { it in 'א'..'ת' }) name else fallback
+        if (code == "uk") return tr("בריטניה", fallback, "بريطانيا")
+        val name = Locale("", code.uppercase(Locale.ROOT)).getDisplayCountry(Lang.locale)
+        return if (name.any { it in 'א'..'ת' || it in 'ء'..'ي' }) name else fallback
     }
 
     /** Numbers Israelis already know by heart. */

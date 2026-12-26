@@ -43,7 +43,7 @@ class ScreensTest {
     }
 
     // Remote control, not touch: otherwise nothing can take focus
-    @Before fun remoteControl() { InstrumentationRegistry.getInstrumentation().setInTouchMode(false); HomeActivity.SPLASH_MS = 0; HomeActivity.skipOpening = false; Access.url = ""; PlayerActivity.HOUR_MS = 3_600_000 }
+    @Before fun remoteControl() { InstrumentationRegistry.getInstrumentation().setInTouchMode(false); Store(ctx).welcome = ""; HomeActivity.SPLASH_MS = 0; HomeActivity.skipOpening = false; Access.url = ""; PlayerActivity.HOUR_MS = 3_600_000 }
 
     private fun waitFor(what: String, ok: () -> Boolean) {
         val end = System.currentTimeMillis() + 40_000

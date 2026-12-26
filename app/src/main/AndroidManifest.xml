@@ -37,6 +37,10 @@
             android:screenOrientation="sensorLandscape"
             android:windowSoftInputMode="stateHidden|adjustNothing" />
         <activity
+            android:name=".CountriesActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize"
+            android:screenOrientation="sensorLandscape" />
+        <activity
             android:name=".GuideActivity"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize"
             android:screenOrientation="sensorLandscape" />
@@ -72,6 +76,10 @@
             android:theme="@style/Bambi.Over" />
         <activity
             android:name=".SearchOver"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize"
+            android:theme="@style/Bambi.Over" />
+        <activity
+            android:name=".CountriesOver"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize"
             android:theme="@style/Bambi.Over" />
         <activity

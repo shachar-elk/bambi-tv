@@ -11,6 +11,7 @@ import java.io.File
 import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Locale
+import java.util.TimeZone
 
 /** Times are in milliseconds since the epoch. */
 data class Programme(val start: Long, val end: Long, val title: String, val text: String) {
@@ -19,6 +20,21 @@ data class Programme(val start: Long, val end: Long, val title: String, val text
 
     companion object {
         fun clock(t: Long): String = SimpleDateFormat("H:mm", Locale.ROOT).format(t)
+
+        /** The time in the channel's own country, with its flag; null where it is the same as here, or not known. */
+        fun clockThere(ctx: Context, country: String, t: Long): String? {
+            val there = zoneThere(ctx, country, t) ?: return null
+            return Repo.about(ctx, country)!!.flag + "\u00A0" + SimpleDateFormat("H:mm", Locale.ROOT).apply { timeZone = there }.format(t)
+        }
+
+        fun zoneThere(ctx: Context, country: String, t: Long = System.currentTimeMillis()): TimeZone? {
+            val id = Repo.about(ctx, country)?.zone.orEmpty().ifEmpty { return null }
+            // Old TVs do not know that Egypt went back to summer time, and no second clock is better than a wrong one
+            if (id == "Africa/Cairo" && TimeZone.getTimeZone(id).getOffset(JULY) != 3 * 3_600_000) return null
+            return TimeZone.getTimeZone(id).takeIf { it.getOffset(t) != TimeZone.getDefault().getOffset(t) }
+        }
+
+        private const val JULY = 1_783_000_000_000L // 2026
     }
 }
 
@@ -61,7 +77,7 @@ object Guide {
             }
             try {
                 val text = fetch()
-                if (!use(text)) throw IOException(tr("קובץ לא תקין", "bad file"))
+                if (!use(text)) throw IOException(tr("קובץ לא תקין", "bad file", "ملف غير صالح"))
                 loadedAt = now
                 lastError = ""
                 file.writeText(text)

@@ -49,7 +49,7 @@ open class AddActivity : Screen() {
         for (c in list) {
             val v = layoutInflater.inflate(R.layout.text_row, categories, false) as TextView
             v.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, (38 * resources.displayMetrics.density).toInt())
-            v.text = if (c == ALL) tr("הכול", "All") else Hebrew.category(c)
+            v.text = if (c == ALL) tr("הכול", "All", "الكل") else Hebrew.category(c)
             v.setOnClickListener { pickCategory(c) }
             categories.addView(v)
         }
@@ -80,7 +80,7 @@ open class AddActivity : Screen() {
         categories.sideways = ::backToCountry
 
         chosen = store.channels.map { it.id }.toSet()
-        countries.items = Repo.countries(this)
+        countries.items = store.homeCountries.let { mine -> Repo.countries(this).sortedBy { c -> mine.indexOf(c.code).let { if (it < 0) mine.size else it } } }
         open(countries.items.first(), moveFocus = false)
         findViewById<RecyclerView>(R.id.countries).focusItem(0)
 
@@ -107,7 +107,7 @@ open class AddActivity : Screen() {
         country = c
         previous?.let(countries::refresh)
         countries.refresh(c)
-        load(tr("אין כרגע ערוצים זמינים ב${c.name}", "No channels available in ${c.name} right now"), moveFocus) {
+        load(tr("אין כרגע ערוצים זמינים ב${c.name}", "No channels available in ${c.name} right now", "لا توجد قنوات متاحة في ${c.name} حاليًا"), moveFocus) {
             val list = Repo.country(applicationContext, c.code)
             // As on the home screen: 11, 12, 13… and then topic by topic, not by the English alphabet
             if (c.code != "il") list
@@ -120,7 +120,7 @@ open class AddActivity : Screen() {
             if (q.isEmpty()) country?.let { open(it, moveFocus = false) }
             return
         }
-        load(tr("לא נמצא ערוץ בשם ״$q״.\nערוצים מחו״ל כדאי לחפש באנגלית.", "No channel called “$q” was found."), moveFocus = false) {
+        load(tr("לא נמצא ערוץ בשם ״$q״.\nערוצים מחו״ל כדאי לחפש באנגלית.", "No channel called “$q” was found.", "لم يتم العثور على قناة باسم «$q».\nيُفضَّل البحث عن القنوات بالإنجليزية."), moveFocus = false) {
             delay(350) // wait for typing to settle
             Repo.world(applicationContext).filter { q in it.name.lowercase() || q.lowercase() in it.name.lowercase() || q in it.displayName }
                 .sortedBy { !it.name.startsWith(q, ignoreCase = true) && !it.displayName.startsWith(q) }
@@ -132,13 +132,13 @@ open class AddActivity : Screen() {
         job?.cancel()
         job = lifecycleScope.launch {
             channels.items = emptyList()
-            message.text = tr("טוען ערוצים…", "Loading channels…")
+            message.text = tr("טוען ערוצים…", "Loading channels…", "جارٍ تحميل القنوات…")
             loaded = try {
                 source()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: IOException) {
-                message.text = tr("לא הצלחנו לטעון את הערוצים.\nכדאי לבדוק את החיבור לאינטרנט ולנסות שוב.", "Could not load the channels.\nCheck the internet connection and try again.")
+                message.text = tr("לא הצלחנו לטעון את הערוצים.\nכדאי לבדוק את החיבור לאינטרנט ולנסות שוב.", "Could not load the channels.\nCheck the internet connection and try again.", "تعذّر تحميل القنوات.\nتحققوا من الاتصال بالإنترنت وحاولوا مرة أخرى.")
                 showCategories(emptyList())
                 return@launch
             }
@@ -168,15 +168,14 @@ open class AddActivity : Screen() {
         val place = if (search.text.isNotBlank()) countries.items.firstOrNull { it.code == c.country }?.name else null
         v.findViewById<TextView>(R.id.sub).text = (listOfNotNull(place) + c.groups.map(Hebrew::category)).joinToString(" · ")
         val on = c.id in chosen
-        v.findViewById<TextView>(R.id.mark).apply { text = if (on) tr("✓ ברשימה", "✓ Added") else tr("+ הוספה", "+ Add"); isSelected = on }
+        v.findViewById<TextView>(R.id.mark).apply { text = if (on) tr("✓ ברשימה", "✓ Added", "✓ في القائمة") else tr("+ הוספה", "+ Add", "+ إضافة"); isSelected = on }
     }
 
     private fun toggle(c: Channel) {
         if (c.id in chosen) store.remove(c.id) else {
-            val added = c.copy(addedFrom = if (search.text.isBlank()) country?.code.orEmpty() else "", section = Section.of(c))
-            store.add(added)
+            val added = store.add(c.copy(addedFrom = if (search.text.isBlank()) country?.code.orEmpty() else ""))
             toast?.cancel()
-            toast = Toast.makeText(this, tr("נוסף לתפריט ${added.menu.title(this)}", "Added to ${added.menu.title(this)}"), Toast.LENGTH_SHORT).apply { show() }
+            toast = Toast.makeText(this, tr("נוסף לתפריט ${added.menu.title(this)}", "Added to ${added.menu.title(this)}", "أُضيفت إلى ${added.menu.title(this)}"), Toast.LENGTH_SHORT).apply { show() }
         }
         chosen = store.channels.map { it.id }.toSet()
         channels.refresh(c)

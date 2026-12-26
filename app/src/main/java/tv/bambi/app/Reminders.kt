@@ -63,13 +63,13 @@ object Reminders : Application.ActivityLifecycleCallbacks {
     /** What OK does on a programme that has not started yet. */
     fun offer(ctx: Context, c: Channel, p: Programme, watch: (() -> Unit)?, changed: () -> Unit) {
         val on = has(ctx, c, p)
-        val items = mutableListOf(Item(if (on) tr("לבטל את התזכורת", "Cancel the reminder") else tr("להזכיר לי 3 דקות לפני", "Remind me 3 minutes before")) {
+        val items = mutableListOf(Item(if (on) tr("לבטל את התזכורת", "Cancel the reminder", "إلغاء التذكير") else tr("להזכיר לי 3 דקות לפני", "Remind me 3 minutes before", "ذكّرني قبل 3 دقائق")) {
             val set = toggle(ctx, c, p)
-            Toast.makeText(ctx, if (set) tr("נזכיר כשהאפליקציה פתוחה", "You will be reminded while the app is open") else tr("התזכורת בוטלה", "Reminder canceled"), Toast.LENGTH_LONG).show()
+            Toast.makeText(ctx, if (set) tr("נזכיר כשהאפליקציה פתוחה", "You will be reminded while the app is open", "سنذكّركم ما دام التطبيق مفتوحًا") else tr("התזכורת בוטלה", "Reminder canceled", "أُلغي التذكير"), Toast.LENGTH_LONG).show()
             changed()
         })
-        if (watch != null) items += Item(tr("לעבור עכשיו לערוץ", "Go to the channel now"), watch)
-        items += Item(tr("סגירה", "Close")) {}
+        if (watch != null) items += Item(tr("לעבור עכשיו לערוץ", "Go to the channel now", "الانتقال إلى القناة الآن"), watch)
+        items += Item(tr("סגירה", "Close", "إغلاق")) {}
         showMenu(ctx, p.title, items, "${c.label.inLine}  ·  ${moment(p.start)}")
     }
 
@@ -83,15 +83,15 @@ object Reminders : Application.ActivityLifecycleCallbacks {
         if (a is PlayerActivity && a.isWatching(c)) return
         val minutes = (r.start - now + 59_999) / 60_000
         val time = when {
-            minutes <= 0 -> tr("התחיל ב־${Programme.clock(r.start)}", "started at ${Programme.clock(r.start)}")
-            minutes == 1L -> tr("מתחיל בעוד דקה", "starts in a minute")
-            else -> tr("מתחיל בעוד $minutes דקות", "starts in $minutes minutes")
+            minutes <= 0 -> tr("התחיל ב־${Programme.clock(r.start)}", "started at ${Programme.clock(r.start)}", "بدأ في ${Programme.clock(r.start)}")
+            minutes == 1L -> tr("מתחיל בעוד דקה", "starts in a minute", "يبدأ بعد دقيقة")
+            else -> tr("מתחיל בעוד $minutes דקות", "starts in $minutes minutes", if (minutes == 2L) "يبدأ بعد دقيقتين" else "يبدأ بعد $minutes دقائق")
         }
         dialog = showMenu(a, r.title, listOf(
-            Item(tr("לעבור לערוץ", "Go to the channel")) {
+            Item(tr("לעבור לערוץ", "Go to the channel", "الانتقال إلى القناة")) {
                 a.startActivity(Intent(a, PlayerActivity::class.java).putExtra(PlayerActivity.ID, c.id).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
             },
-            Item(tr("לא עכשיו", "Not now")) {},
+            Item(tr("לא עכשיו", "Not now", "ليس الآن")) {},
         ), "${c.label.inLine}  ·  $time").also { d -> handler.postDelayed({ if (d === dialog) close() }, SHOWN_MS) }
     }
 

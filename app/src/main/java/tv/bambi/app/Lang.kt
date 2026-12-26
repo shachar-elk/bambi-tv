@@ -10,35 +10,54 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.drawable.Drawable
 import android.view.View
+import android.widget.TextClock
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.isVisible
 import androidx.core.content.ContextCompat.getColor
 import java.util.Locale
 
 /** The display language. Hebrew until the viewer chooses otherwise, whatever the TV itself is set to. */
 object Lang {
-    @Volatile var english = false
+    const val HEBREW = "he"
+    const val ENGLISH = "en"
+    const val ARABIC = "ar"
+    /** Each by its own name, so that whoever switched by mistake finds the way back. */
+    val names = linkedMapOf(HEBREW to "עברית", ARABIC to "العربية", ENGLISH to "English")
+
+    @Volatile var code = HEBREW
         private set
-    val locale: Locale get() = if (english) Locale.ENGLISH else Hebrew.locale
+    val english get() = code == ENGLISH
+    val arabic get() = code == ARABIC
+    val locale: Locale get() = if (code == HEBREW) Hebrew.locale else Locale(code)
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("bambi", Context.MODE_PRIVATE)
 
-    fun load(ctx: Context) { english = prefs(ctx).getBoolean("english", false); Repo.forgetNames() }
+    fun load(ctx: Context) {
+        val p = prefs(ctx)
+        code = p.getString("language", null)?.takeIf { it in names } ?: if (p.getBoolean("english", false)) ENGLISH else HEBREW // until 1.9.7
+        Repo.forgetNames()
+    }
 
-    fun choose(ctx: Context, english: Boolean) {
-        prefs(ctx).edit().putBoolean("english", english).apply()
+    fun choose(ctx: Context, code: String) {
+        prefs(ctx).edit().putString("language", code).apply()
         load(ctx)
     }
 }
 
 /** What the screen says, in the chosen language. Texts that are in layouts are in strings.xml. */
-fun tr(hebrew: String, english: String) = if (Lang.english) english else hebrew
+fun tr(hebrew: String, english: String, arabic: String) = when (Lang.code) { Lang.ENGLISH -> english; Lang.ARABIC -> arabic; else -> hebrew }
+
+/** Offers the languages, and redraws the screen in the chosen one. */
+fun AppCompatActivity.chooseLanguage() = showMenu(this, "שפה · اللغة · Language", Lang.names.map { (code, name) ->
+    Item(name + if (code == Lang.code) "  ✓" else "") { if (code != Lang.code) { Lang.choose(this, code); recreate() } }
+})
 
 /** For a title inside a longer line: keeps the line in English order around a Hebrew title. */
 val String.inLine get() = if (Lang.english) "\u200E$this\u200E" else this
 
 /** Every screen shows the chosen language and direction, and redraws itself when that was changed elsewhere. */
 abstract class Screen : AppCompatActivity() {
-    private val shownInEnglish = Lang.english
+    private val shownIn = Lang.code
 
     override fun attachBaseContext(base: Context) =
         super.attachBaseContext(base.createConfigurationContext(Configuration().apply { setLocale(Lang.locale) }))
@@ -57,9 +76,19 @@ abstract class Screen : AppCompatActivity() {
         content.viewTreeObserver.addOnScrollChangedListener { content.invalidate() }
     }
 
+    /** Beside the clock at the top: the time where the channels are from, when it is not the time here. */
+    fun showClockThere() {
+        val clock = findViewById<TextClock>(R.id.clockThere) ?: return
+        val (c, zone) = Store(this).homeCountries.firstNotNullOfOrNull { code -> Programme.zoneThere(this, code)?.let { code to it } } ?: run { clock.isVisible = false; return }
+        val format = "'${Repo.about(this, c)!!.flag}\u00A0'H:mm"
+        clock.format12Hour = format; clock.format24Hour = format
+        clock.timeZone = zone.id
+        clock.isVisible = true
+    }
+
     override fun onResume() {
         super.onResume()
-        if (shownInEnglish != Lang.english) recreate()
+        if (shownIn != Lang.code) recreate()
     }
 }
 

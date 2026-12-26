@@ -38,7 +38,7 @@ object Updater {
 
     internal fun parse(json: String): Update = try {
         val o = JSONObject(json)
-        Update(o.getInt("versionCode"), o.getString("versionName"), o.optString("notes").let { he -> tr(he, o.optString("notesEn").ifEmpty { he }) }, o.getString("sha256"))
+        Update(o.getInt("versionCode"), o.getString("versionName"), o.optString("notes").let { he -> o.optString("notesEn").ifEmpty { he }.let { en -> tr(he, en, o.optString("notesAr").ifEmpty { en }) } }, o.getString("sha256"))
     } catch (e: JSONException) {
         throw IOException(e)
     }

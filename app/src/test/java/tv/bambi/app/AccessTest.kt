@@ -42,7 +42,7 @@ class AccessTest {
 
     @Before fun start() {
         InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
-        HomeActivity.SPLASH_MS = 0; HomeActivity.skipOpening = false
+        Store(ApplicationProvider.getApplicationContext()).welcome = ""; HomeActivity.SPLASH_MS = 0; HomeActivity.skipOpening = false
         Guide.forget(); Guide.fetch = { """{"channels":{}}""" }
         Access.forget()
         Access.url = "https://example.invalid/"

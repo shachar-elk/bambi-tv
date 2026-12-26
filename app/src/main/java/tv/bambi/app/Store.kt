@@ -80,9 +80,56 @@ class Store(private val ctx: Context) {
 
     fun contains(id: String) = channels.any { it.id == id }
 
-    fun add(c: Channel) {
+    /** Returns the channel as it is now in the list. */
+    fun add(c: Channel): Channel {
         val list = channels
-        if (list.none { it.id == c.id }) channels = list + placed(list, c, Section.of(c))
+        list.firstOrNull { it.id == c.id }?.let { return it }
+        val new = c.copy(own = true, home = c.from != "il" && c.from in homeCountries)
+        return placed(list, new, Section.of(new)).also { channels = list + it }
+    }
+
+    /** The countries whose channels make up the main screen. */
+    var homeCountries: List<String>
+        get() = prefs.getString("homeCountries", "il")!!.split(',')
+        private set(v) = prefs.edit().putString("homeCountries", v.joinToString(",")).apply()
+
+    /** What to say at the next opening: "new" asks for the countries, "update" tells that they can be chosen. */
+    var welcome: String
+        get() = prefs.getString("welcome", "")!!
+        set(v) = prefs.edit().putString("welcome", v).apply()
+
+    /** Once, before anything reads the channels: tells a new viewer from one who had an earlier version. */
+    fun prepare() {
+        if (prefs.contains("welcome")) return
+        val had = prefs.contains("channels")
+        if (had) {
+            val came = Repo.bundledIsrael(ctx).map { it.id }.toSet()
+            channels = channels.map { it.copy(own = it.addedFrom.isNotEmpty() || it.id !in came) }
+        }
+        welcome = if (had) "update" else "new"
+    }
+
+    /**
+     * Makes up the main screen from [codes]. What is there already keeps its place; with a country go only the channels
+     * that came with it, not favourites or what the viewer added. [fresh] starts from nothing. [lists] has their channels.
+     */
+    fun chooseHome(codes: List<String>, lists: Map<String, List<Channel>>, fresh: Boolean = false) {
+        val before = if (fresh) emptyList() else homeCountries
+        val gone = before - codes.toSet()
+        val loved = favouriteIds.toSet()
+        var list = if (fresh) emptyList() else channels.mapNotNull { c ->
+            if (c.from !in gone) c
+            else if (!c.own && c.id !in loved) null
+            else c.copy(own = true, home = false).let { if (c.home) it.copy(section = Section.of(it)) else it }
+        }
+        homeCountries = codes
+        for (code in codes - before.toSet()) {
+            if (code != "il") list = list.map { c -> if (c.from != code || c.country == "il") c else c.copy(home = true).let { if (c.section == Section.LIVE) it else it.copy(section = Section.of(it)) } }
+            val have = list.map { it.baseId }.toSet()
+            val new = if (code == "il") israel() else Section.ofCountry(code, lists[code].orEmpty())
+            list = new.filter { it.baseId !in have }.fold(list) { acc, c -> acc + placed(acc, c, Section.of(c)) }
+        }
+        channels = list
     }
 
     fun remove(id: String) {
@@ -106,27 +153,30 @@ class Store(private val ctx: Context) {
         channels = rest + placed(rest, c, section)
     }
 
-    fun reset() {
-        channels = defaults()
+    /** The countries stay as chosen. */
+    fun reset(lists: Map<String, List<Channel>>) {
+        chooseHome(homeCountries, lists, fresh = true)
         favouriteIds = favourites.map { it.id }
     }
 
     /** Stream addresses change often: take the current ones, keep the user's order and numbers. */
     fun refresh(latest: List<Channel>) {
         val byId = latest.associateBy { it.id }
-        channels = channels.map { old -> byId[old.id]?.copy(number = old.number, section = old.section, addedFrom = old.addedFrom) ?: old }
+        channels = channels.map { old -> byId[old.id]?.copy(number = old.number, section = old.section, addedFrom = old.addedFrom, home = old.home, own = old.own) ?: old }
     }
 
     /** Every Israeli channel, sorted into the menus. */
-    private fun defaults(): List<Channel> = Repo.bundledIsrael(ctx)
+    private fun israel() = Repo.bundledIsrael(ctx)
         .filter { it.country == "il" }
         .sortedBy { c -> Hebrew.live.indexOf(c.baseId).let { if (it < 0) Int.MAX_VALUE else it } }
+
+    private fun defaults(): List<Channel> = israel()
         .fold(emptyList()) { acc, c -> acc + placed(acc, c, Section.of(c)) }
 
     private fun placed(list: List<Channel>, c: Channel, section: Section): Channel {
         val used = list.map { it.number }.toSet()
         val number = Hebrew.familiarNumbers[c.baseId]?.takeIf { it !in used }
-            ?: generateSequence(section.firstNumber) { it + 1 }.first { it !in used }
+            ?: generateSequence(if (c.home && section == Section.LIVE && "il" !in homeCountries) 1 else section.firstNumber) { it + 1 }.first { it !in used }
         return c.copy(number = number, section = section)
     }
 }

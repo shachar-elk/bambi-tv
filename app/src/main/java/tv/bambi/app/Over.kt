@@ -9,6 +9,7 @@ class HomeOver : HomeActivity() { override val over = true }
 class GuideOver : GuideActivity() { override val over = true }
 class SearchOver : SearchActivity() { override val over = true }
 class AddOver : AddActivity() { override val over = true }
+class CountriesOver : CountriesActivity() { override val over = true }
 
 /** From one of the screens to another. Over the picture there is only one at a time, and "back" leads to the picture. */
 fun Screen.go(normal: Class<out Screen>, overPicture: Class<out Screen>, prepare: Intent.() -> Unit = {}) {

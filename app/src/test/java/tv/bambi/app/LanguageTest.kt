@@ -34,10 +34,10 @@ class LanguageTest {
 
     @Before fun setUp() {
         InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
-        HomeActivity.SPLASH_MS = 0; HomeActivity.skipOpening = false; Access.url = ""
+        Store(ctx).welcome = ""; HomeActivity.SPLASH_MS = 0; HomeActivity.skipOpening = false; Access.url = ""
         guide("Evening news")
     }
-    @After fun back() = Lang.choose(ctx, false)
+    @After fun back() = Lang.choose(ctx, Lang.HEBREW)
 
     /** With English titles, any Hebrew left on a screen is the app's own. */
     private fun guide(title: String) {
@@ -73,22 +73,22 @@ class LanguageTest {
         assertEquals("שידורים חיים", title())
         s.onActivity { a -> a.findViewById<View>(R.id.settings).performClick(); idle(); check(dialog().findViewById(R.id.menu), "he_settings", *texts(dialog().findViewById(R.id.menu)).toTypedArray()); pick("Language"); pick("English") }
         assertEquals("Live TV", title())
-        assertTrue("kept for the next start", ctx.getSharedPreferences("bambi", 0).getBoolean("english", false))
+        assertTrue("kept for the next start", ctx.getSharedPreferences("bambi", 0).getString("language", "") == "en")
         // A screen that was open below the one where the language was changed
-        s.moveToState(androidx.lifecycle.Lifecycle.State.CREATED); Lang.choose(ctx, false); s.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+        s.moveToState(androidx.lifecycle.Lifecycle.State.CREATED); Lang.choose(ctx, Lang.HEBREW); s.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
         assertEquals("שידורים חיים", title())
         assertEquals("לבנון", Menu.country("lb").title(ctx))
     }
 
     @Test fun everyScreenInEnglish() {
-        Lang.choose(ctx, true)
+        Lang.choose(ctx, Lang.ENGLISH)
         assertEquals("Lebanon", Menu.country("lb").title(ctx))
         ActivityScenario.launch(HomeActivity::class.java).onActivity { a ->
             val grid = a.findViewById<RecyclerView>(R.id.grid)
             waitFor("cards") { grid.focusedChild != null }
             check(a.window.decorView, "en_home")
             grid.focusedChild.performLongClick(); idle(); check(dialog().findViewById(R.id.menu), "en_channel_menu"); dialog().dismiss()
-            a.findViewById<View>(R.id.settings).performClick(); idle(); check(dialog().findViewById(R.id.menu), "en_settings", "Language / שפה: English")
+            a.findViewById<View>(R.id.settings).performClick(); idle(); check(dialog().findViewById(R.id.menu), "en_settings", "שפה · اللغة · Language: English")
             pick("Still watching"); check(dialog().findViewById(R.id.menu), "en_watching"); dialog().dismiss()
         }
         ActivityScenario.launch<PlayerActivity>(Intent(ctx, PlayerActivity::class.java).putExtra(PlayerActivity.ID, "Channel13.il@SD")).onActivity { a ->
@@ -124,12 +124,12 @@ class LanguageTest {
             waitFor("channels") { a.findViewById<RecyclerView>(R.id.channels).childCount > 0 }; check(a.window.decorView, "en_add")
         }
         val lock = ActivityScenario.launch(LockActivity::class.java)
-        lock.onActivity { a -> check(a.window.decorView, "en_lock", "עברית"); a.findViewById<View>(R.id.language).performClick(); idle() }
+        lock.onActivity { a -> check(a.window.decorView, "en_lock", "עברית  ·  العربية"); a.findViewById<View>(R.id.language).performClick(); idle(); pick("עברית") }
         lock.onActivity { a -> idle(); assertFalse(Lang.english); assertEquals("קוד גישה", a.findViewById<TextView>(R.id.title).text.toString()); check(a.window.decorView, "he_lock", *texts(a.window.decorView).toTypedArray()) }
     }
 
     @Test fun hebrewTitlesInEnglish() {
-        Lang.choose(ctx, true); guide("ארץ נהדרת")
+        Lang.choose(ctx, Lang.ENGLISH); guide("ארץ נהדרת")
         ActivityScenario.launch<PlayerActivity>(Intent(ctx, PlayerActivity::class.java).putExtra(PlayerActivity.ID, "Channel13.il@SD")).onActivity { a ->
             waitFor("guide") { a.findViewById<View>(R.id.bannerGuide).visibility == View.VISIBLE }
             val now = a.findViewById<TextView>(R.id.bannerNow)
@@ -141,7 +141,7 @@ class LanguageTest {
     @Test fun updateNotes() {
         val json = """{"versionCode":99,"versionName":"9","notes":"חדש","notesEn":"New","sha256":"x"}"""
         assertEquals("חדש", Updater.parse(json).notes)
-        Lang.choose(ctx, true); assertEquals("New", Updater.parse(json).notes)
+        Lang.choose(ctx, Lang.ENGLISH); assertEquals("New", Updater.parse(json).notes)
         assertEquals("חדש", Updater.parse(json.replace(""""notesEn":"New",""", "")).notes)
     }
 }

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shown when the viewer chose Arabic; right to left, like Hebrew -->
+<resources>
+    <string name="add_channels">إضافة قنوات</string>
+    <string name="search_world">البحث عن قناة في كل العالم</string>
+    <string name="add_hint">"موافق: إضافة أو إزالة  ·  ضغطة طويلة: مشاهدة تجريبية"</string>
+    <string name="tv_guide">دليل البرامج</string>
+    <string name="guide_hint">موافق: مشاهدة أو تذكير</string>
+    <string name="try_again">المحاولة مرة أخرى</string>
+    <string name="check_update">البحث عن إصدار جديد</string>
+    <string name="to_start">بداية البرنامج</string>
+    <string name="skip_back">30 ثانية للخلف</string>
+    <string name="pause">إيقاف مؤقت</string>
+    <string name="skip_forward">30 ثانية للأمام</string>
+    <string name="to_live">إلى البث المباشر</string>
+    <string name="picture">الصورة</string>
+    <string name="player_hint">"أعلى: القائمة  ·  أسفل: القنوات  ·  موافق: اللائحة  ·  موافق مطولًا: إيقاف ورجوع  ·  يمين: السابقة  ·  يسار: ما التالي"</string>
+    <string name="search">بحث</string>
+    <string name="search_hint">قناة أو برنامج</string>
+    <string name="favorites">★ المفضلة</string>
+    <string name="settings">الإعدادات</string>
+</resources>

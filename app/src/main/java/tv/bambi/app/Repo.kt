@@ -13,7 +13,8 @@ import java.net.URL
 import java.text.Collator
 import java.util.zip.GZIPInputStream
 
-data class Country(val code: String, val name: String, val flag: String)
+/** [zone] is empty for countries that have several times, such as the United States. */
+data class Country(val code: String, val name: String, val flag: String, val zone: String = "")
 
 /** Reads iptv-org playlists, keeping a copy on disk so the app still opens when the network is down. */
 object Repo {
@@ -23,7 +24,7 @@ object Repo {
     private const val SOURCES = "https://raw.githubusercontent.com/iptv-org/iptv/master/streams"
     private const val FRESH_MS = 6 * 60 * 60 * 1000L
 
-    private val popular = listOf("il", "us", "uk", "fr", "ru", "ua", "de", "es", "it", "ma", "ro", "tr", "ar", "br", "ge", "in")
+    private val popular get() = (if (Lang.arabic) listOf("sy", "lb", "eg", "iq", "jo", "ps", "sa", "ae", "ma") else emptyList()) + listOf("il", "us", "uk", "fr", "ru", "ua", "de", "es", "it", "ma", "ro", "tr", "ar", "br", "ge", "in", "sy", "lb", "eg", "iq")
 
     @Volatile private var worldCache: List<Channel>? = null
 
@@ -32,19 +33,25 @@ object Repo {
         val all = (0 until arr.length()).map {
             val o = arr.getJSONObject(it)
             val code = o.getString("code").lowercase()
-            Country(code, Hebrew.country(code, o.getString("name")), o.optString("flag"))
+            Country(code, Hebrew.country(code, o.getString("name")), o.optString("flag"), o.optString("zone"))
         }
         val collator = Collator.getInstance(Lang.locale)
+        val popular = popular
         val (top, rest) = all.partition { it.code in popular }
         return top.sortedBy { popular.indexOf(it.code) } + rest.sortedWith { a, b -> collator.compare(a.name, b.name) }
     }
 
-    @Volatile private var names: Map<String, String>? = null
+    @Volatile private var known: Map<String, Country>? = null
 
-    fun forgetNames() { names = null }
+    fun forgetNames() { known = null }
 
-    fun countryName(ctx: Context, code: String): String =
-        (names ?: countries(ctx).associate { it.code to it.name }.also { names = it })[code] ?: code.uppercase()
+    /** What is known about a country, without its channels. */
+    fun about(ctx: Context, code: String): Country? = (known ?: countries(ctx).associateBy { it.code }.also { known = it })[code]
+
+    fun countryName(ctx: Context, code: String): String = about(ctx, code)?.name ?: code.uppercase()
+
+    /** What the main screen needs of each country; Israel's list is part of the app. */
+    suspend fun forHome(ctx: Context, codes: List<String>): Map<String, List<Channel>> = (codes - "il").associateWith { country(ctx, it) }
 
     /** An empty list means the country has no channels. Throws [IOException] when offline with no saved copy. */
     suspend fun country(ctx: Context, code: String, force: Boolean = false): List<Channel> = withContext(Dispatchers.IO) {

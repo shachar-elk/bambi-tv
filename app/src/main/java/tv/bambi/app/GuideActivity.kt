@@ -29,7 +29,7 @@ open class GuideActivity : Screen() {
     }) { watch(it) }
 
     private val programmes = ListAdapter<Programme>(R.layout.programme, { it.start }, { v, p ->
-        bindProgramme(v, p, reminder = shown?.let { Reminders.has(this, it, p) } == true)
+        bindProgramme(v, p, shown?.country.orEmpty(), reminder = shown?.let { Reminders.has(this, it, p) } == true)
     }, onClick = ::choose)
 
     override fun onCreate(state: Bundle?) {
@@ -57,18 +57,19 @@ open class GuideActivity : Screen() {
             setOnClickListener {
                 val at = programmes.items.indexOfFirst { it.start >= Days(System.currentTimeMillis()).split }
                 if (at >= 0) programmesView.focusItem(at, top = true)
-                else Toast.makeText(context, tr("אין עדיין לוח ל${days.second} בערוץ הזה", "This channel has no guide for ${days.second.lowercase()} yet"), Toast.LENGTH_SHORT).show()
+                else Toast.makeText(context, tr("אין עדיין לוח ל${days.second} בערוץ הזה", "This channel has no guide for ${days.second.lowercase()} yet", "لا يوجد بعد دليل ${days.second} لهذه القناة"), Toast.LENGTH_SHORT).show()
             }
         }
         findViewById<ColumnView>(R.id.programmes).leaveUpwards = true
 
-        message.text = tr("טוען לוח שידורים…", "Loading the TV guide…")
+        message.text = tr("טוען לוח שידורים…", "Loading the TV guide…", "جارٍ تحميل دليل البرامج…")
         lifecycleScope.launch {
             Guide.load(applicationContext)
             val all = Store(this@GuideActivity).channels.filter(Guide::covers).sortedBy { it.section }
             channels.items = all
             if (all.isEmpty()) {
-                message.text = noGuideText()
+                message.text = if (Guide.lastError.isNotEmpty()) noGuideText()
+                else tr("אין עדיין לוח שידורים לערוצים שברשימה שלך.", "There is no TV guide yet for the channels on your list.", "لا يوجد بعد دليل برامج للقنوات الموجودة في قائمتكم.")
                 return@launch
             }
             val start = all.indexOfFirst { it.id == intent.getStringExtra(PlayerActivity.ID) }.coerceAtLeast(0)
@@ -86,7 +87,7 @@ open class GuideActivity : Screen() {
         job?.cancel()
         job = lifecycleScope.launch {
             programmes.items = emptyList()
-            message.text = tr("טוען לוח שידורים…", "Loading the TV guide…")
+            message.text = tr("טוען לוח שידורים…", "Loading the TV guide…", "جارٍ تحميل دليل البرامج…")
             delay(wait) // the remote may just be passing over this channel
             val now = System.currentTimeMillis()
             programmes.items = Guide.known(c).upcoming(now)
@@ -122,8 +123,8 @@ class Days(now: Long) {
     }
 
     // At 2 in the morning, what starts at 5 is not "tomorrow" but today
-    val first get() = if (afterMidnight) tr("הלילה", "Tonight") else tr("היום", "Today")
-    val second get() = if (afterMidnight) tr("היום", "Today") else tr("מחר", "Tomorrow")
+    val first get() = if (afterMidnight) tr("הלילה", "Tonight", "الليلة") else tr("היום", "Today", "اليوم")
+    val second get() = if (afterMidnight) tr("היום", "Today", "اليوم") else tr("מחר", "Tomorrow", "غدًا")
 }
 
 /** From the programme on air until the end of tomorrow. */
@@ -132,14 +133,15 @@ fun List<Programme>.upcoming(now: Long): List<Programme> {
     return filter { it.end > now && it.start < end }
 }
 
-fun noGuideText() = tr("אין כרגע לוח שידורים.", "No TV guide right now.") + if (Guide.lastError.isEmpty()) "" else "\n(${Guide.lastError})"
+fun noGuideText() = tr("אין כרגע לוח שידורים.", "No TV guide right now.", "لا يوجد دليل برامج حاليًا.") + if (Guide.lastError.isEmpty()) "" else "\n(${Guide.lastError})"
 
-fun bindProgramme(v: View, p: Programme, reminder: Boolean) {
+fun bindProgramme(v: View, p: Programme, country: String, reminder: Boolean) {
     val now = System.currentTimeMillis()
     val days = Days(now)
     v.findViewById<TextView>(R.id.time).text = Programme.clock(p.start)
+    v.findViewById<TextView>(R.id.there).apply { text = Programme.clockThere(context, country, p.start); isVisible = !text.isNullOrEmpty() }
     v.findViewById<TextView>(R.id.day).apply { text = days.second; isVisible = p.start >= days.split }
-    v.findViewById<TextView>(R.id.name).text = p.title.inLine + if (p.isOn(now)) tr("  ·  עכשיו", "  ·  Now") else if (reminder) tr("  ·  תזכורת", "  ·  Reminder") else ""
+    v.findViewById<TextView>(R.id.name).text = p.title.inLine + if (p.isOn(now)) tr("  ·  עכשיו", "  ·  Now", "  ·  الآن") else if (reminder) tr("  ·  תזכורת", "  ·  Reminder", "  ·  تذكير") else ""
     v.findViewById<TextView>(R.id.name).isSelected = p.isOn(now) || reminder
     v.findViewById<TextView>(R.id.sub).apply { text = p.text; isVisible = p.text.isNotEmpty() }
 }
