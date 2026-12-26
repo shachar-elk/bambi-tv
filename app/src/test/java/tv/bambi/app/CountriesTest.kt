@@ -161,6 +161,25 @@ class CountriesTest {
         assertEquals(store.channels.size, store.channels.map { it.number }.toSet().size)
     }
 
+    @Test fun guideOfEachCountry() {
+        val hour = 3_600_000L; val from = System.currentTimeMillis() / hour * hour
+        val asked = mutableListOf<String>()
+        fun file(id: String, title: String) = """{"channels":{"$id":[[${from / 1000},${(from + hour) / 1000},"$title",""]]}}"""
+        Guide.fetch = { c -> asked += c; when (c) { "sy" -> file("SyriaTV.sy", "نشرة الأخبار"); "lb" -> throw java.io.FileNotFoundException("404"); "fr" -> throw java.io.IOException("HTTP 503"); else -> file("Kan11.il", "חדשות") } }
+        store.add(ch("SyriaTV.sy", "News", from = "sy")); store.add(ch("X.lb", from = "lb")); store.add(ch("Y.fr", from = "fr"))
+        fun now(id: String) = Guide.now(store.channels.first { it.baseId == id })?.title
+        kotlinx.coroutines.runBlocking { Guide.load(ctx); Guide.load(ctx) }
+        assertEquals("each once, and only the countries on the list", listOf("il", "sy", "lb", "fr"), asked)
+        assertEquals("نشرة الأخبار", now("SyriaTV.sy")); assertEquals("חדשות", now("Kan11.il")); assertNull(now("X.lb"))
+        assertEquals("a country without a guide is not a fault, one that does not answer is", "HTTP 503", Guide.lastError)
+        // Without a connection the saved copies serve
+        Guide.forget(); Guide.fetch = { throw java.io.IOException("offline") }
+        File(ctx.filesDir, "guide-sy.json").setLastModified(from - 10 * hour)
+        kotlinx.coroutines.runBlocking { Guide.load(ctx) }
+        assertEquals("نشرة الأخبار", now("SyriaTV.sy"))
+        assertEquals("https://github.com/shachar-elk/bambi-files/releases/download/guide/guide-sy.json.gz", Guide.url("sy"))
+    }
+
     @Test fun secondClock() {
         store.welcome = ""
         val noon = 1_768_474_800_000L // 15 January 2026, 13:00 in Israel
